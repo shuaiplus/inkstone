@@ -203,7 +203,7 @@ captureRoutes.post('/', async (c) => {
     const firstLine = content.split('\n').find((l) => l.trim())?.trim() ?? ''
     title = firstLine.slice(0, 80) || url.slice(0, 80) || 'Inbox'
     // If title looks like markdown heading, strip leading #
-    title = title.replace(/^#+\s*/, '')
+    title = title.replace(/^#+\s*/, '').replace(/^Title:\s*/i, '')
   }
 
   // Wrap url into content if not already present (template friendly)

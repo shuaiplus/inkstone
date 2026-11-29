@@ -8,21 +8,11 @@
 		<array>
 			<dict>
 				<key>WFWorkflowActionIdentifier</key>
-				<string>is.workflow.actions.detect.link</string>
-				<key>WFWorkflowActionParameters</key>
-				<dict/>
-			</dict>
-			<dict>
-				<key>WFWorkflowActionIdentifier</key>
-				<string>is.workflow.actions.text</string>
+				<string>is.workflow.actions.url</string>
 				<key>WFWorkflowActionParameters</key>
 				<dict>
-					<key>WFTextActionText</key>
-					<string># {ShortcutInput}
-&gt; 출처: {ShortcutInput}
-&gt; 수집: {CurrentDate}
-
-{ShortcutInput}</string>
+					<key>WFURLActionURL</key>
+					<string>{ShortcutInput}</string>
 				</dict>
 			</dict>
 			<dict>
@@ -31,7 +21,7 @@
 				<key>WFWorkflowActionParameters</key>
 				<dict>
 					<key>WFVariableName</key>
-					<string>FormattedContent</string>
+					<string>CaptureURL</string>
 				</dict>
 			</dict>
 			<dict>
@@ -52,14 +42,10 @@
 					<string>POST</string>
 					<key>WFJSONBody</key>
 					<dict>
-						<key>content</key>
-						<string>{FormattedContent}</string>
 						<key>folderId</key>
 						<string>01m0m5w6n0mgdv2797hcygkpd1</string>
-						<key>title</key>
-						<string>{ShortcutInput}</string>
 						<key>url</key>
-						<string>{ShortcutInput}</string>
+						<string>{CaptureURL}</string>
 					</dict>
 					<key>WFURL</key>
 					<string>https://inkstone.inkstone.workers.dev/api/capture</string>
@@ -112,6 +98,7 @@
 			<string>WFSafariWebPageContentItem</string>
 			<string>WFArticleContentItem</string>
 			<string>WFStringContentItem</string>
+			<string>WFPDFContentItem</string>
 		</array>
 		<key>WFWorkflowMinimumClientVersion</key>
 		<integer>900</integer>
