@@ -61,3 +61,4 @@ APP_NAME = "Inkstone"
 
 [observability]
 enabled = true
+head_sampling_rate = 0.1
