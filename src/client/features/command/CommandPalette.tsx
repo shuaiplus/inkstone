@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Clock, Columns2, Download, Eye, FileText, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
+import { Archive, ClipboardPaste, Clock, Columns2, Download, Eye, FileText, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit } from '@shared/types';
 import { truncateText } from '@shared/text-utils';
 import { cn } from '../../lib/cn';
@@ -13,6 +13,7 @@ import { Tooltip, useDialogFocus, useEscape, useLockScroll } from '../../compone
 import { useUi } from '../../store/ui';
 import { createContextualNote, useNotes } from '../../store/notes';
 import { folderPathLabel, openFolderView } from '../../lib/folders';
+import { captureFromClipboard } from '../../lib/capture';
 import { useSession } from '../../store/session';
 import { t, useLocale } from "../../lib/i18n";
 import { APP_SHORTCUTS } from '../../lib/shortcuts';
@@ -106,6 +107,14 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 icon: <FolderPlus size={14}/>,
                 group: t("command.commands"),
                 run: () => void createFolder(),
+            },
+            {
+                id: 'cmd-capture-clipboard',
+                kind: 'command',
+                label: t("capture.capture_from_clipboard"),
+                icon: <ClipboardPaste size={14}/>,
+                group: t("command.commands"),
+                run: () => void captureFromClipboard(),
             },
             ...(activeNote
                 ? [

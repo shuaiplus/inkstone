@@ -5,6 +5,7 @@ import { registerAll } from '../../lib/hotkeys';
 import { APP_SHORTCUTS } from '../../lib/shortcuts';
 import { useBreakpoint } from '../../lib/hooks';
 import { useSyncEngine } from '../../lib/sync';
+import { useClipboardCaptureOffers } from '../../lib/capture';
 import { Drawer } from '../../components/overlay';
 import { IconButton } from '../../components/primitives';
 import { InlineErrorBoundary } from '../../components/ErrorBoundary';
@@ -37,6 +38,7 @@ export function AppShell() {
     const checkForUpdates = useUpdate((s) => s.check);
     useSyncEngine();
     useGlobalHotkeys();
+    useClipboardCaptureOffers();
     const hydrated = useNotes((s) => s.hydrated);
     const loading = useNotes((s) => s.loading);
     const openNote = useNotes((s) => s.openNote);

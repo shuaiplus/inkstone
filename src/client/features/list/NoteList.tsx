@@ -1,6 +1,6 @@
 import { APP_SHORTCUTS, NOTE_LIST_SHORTCUTS } from '../../lib/shortcuts';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownWideNarrow, CheckSquare2, Columns2, Copy, FileCode, FileDown, FileText, FolderInput, Link2, MoreHorizontal, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
+import { Archive, ArrowDownWideNarrow, CheckSquare2, ClipboardPaste, Columns2, Copy, FileCode, FileDown, FileText, FolderInput, Link2, Loader2, MoreHorizontal, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit, SortKey, ViewKind } from '@shared/types';
 import { cn } from '../../lib/cn';
 import { groupLabel } from '../../lib/time';
@@ -10,6 +10,7 @@ import { fuzzyFilter, splitByRanges } from '../../lib/fuzzy';
 import { useBreakpoint } from '../../lib/hooks';
 import { matches, prettyCombo } from '../../lib/hotkeys';
 import { exportNoteAsHtml, exportNoteAsMarkdown, exportNoteAsPdf } from '../../lib/export-note';
+import { captureFromClipboard } from '../../lib/capture';
 import { IconButton, Logo } from '../../components/primitives';
 import { Menu, Tooltip, confirm, useContextMenu, type MenuItem } from '../../components/overlay';
 import { Empty, NoteListSkeleton } from '../../components/feedback';
@@ -64,6 +65,7 @@ export function NoteList() {
     const filterRef = useRef<HTMLInputElement>(null);
     const [remote, setRemote] = useState<{ query: string; results: SearchHit[]; failed?: boolean } | null>(null);
     const [sortMenuOpen, setSortMenuOpen] = useState(false);
+    const [capturing, setCapturing] = useState(false);
     const sortButtonRef = useRef<HTMLButtonElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -236,6 +238,12 @@ export function NoteList() {
             onSelect: () => useUi.getState().setDensity(density === 'comfortable' ? 'compact' : 'comfortable'),
         },
     ];
+    const runClipboardCapture = useCallback(() => {
+        if (capturing)
+            return;
+        setCapturing(true);
+        void captureFromClipboard().finally(() => setCapturing(false));
+    }, [capturing]);
     return (<section className={cn('relative flex h-full min-h-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-base)]', breakpoint === 'mobile' && 'mobile-note-list')}>
       <header className="shrink-0 px-3 pt-3 pb-2">
         {breakpoint === 'mobile' && <div className="mobile-library-brand"><Logo size={22}/><span>{t('common.product_name')}</span></div>}
@@ -258,6 +266,11 @@ export function NoteList() {
             {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("common.new_note")} combo={APP_SHORTCUTS.newNote}>
                 <IconButton label={t("common.new_note")} size="sm" onClick={() => void createContextualNote()}>
                   <Plus size={15}/>
+                </IconButton>
+              </Tooltip>)}
+            {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("capture.capture_from_clipboard")}>
+                <IconButton label={t("capture.capture_from_clipboard")} size="sm" disabled={capturing} onClick={runClipboardCapture}>
+                  {capturing ? <Loader2 size={14} className="animate-[ink-spin_.7s_linear_infinite]"/> : <ClipboardPaste size={14}/>}
                 </IconButton>
               </Tooltip>)}
             <Tooltip label={t('navigation.close_list')} combo={APP_SHORTCUTS.toggleList}>
@@ -294,6 +307,11 @@ export function NoteList() {
           {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("common.new_note")} combo={APP_SHORTCUTS.newNote}>
               <IconButton label={t("common.new_note")} size="sm" className="mobile-library-compose" onClick={() => void createContextualNote()}>
                 <Plus size={19}/>
+              </IconButton>
+            </Tooltip>)}
+          {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("capture.capture_from_clipboard")}>
+              <IconButton label={t("capture.capture_from_clipboard")} size="sm" className="mobile-library-capture" disabled={capturing} onClick={runClipboardCapture}>
+                {capturing ? <Loader2 size={17} className="animate-[ink-spin_.7s_linear_infinite]"/> : <ClipboardPaste size={17}/>}
               </IconButton>
             </Tooltip>)}
           </>}

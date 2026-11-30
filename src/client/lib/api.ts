@@ -9,6 +9,7 @@ import type {
   BackupTargetInput,
   BackupTargetPatchInput,
   Backlink,
+  CaptureResponse,
   Folder,
   GraphResponse,
   ImportResult,
@@ -332,6 +333,13 @@ export const api = {
         publishBroadcast({ type: 'site-changed', clientId: CLIENT_ID })
         return result
       }),
+  },
+
+  capture: {
+    // CKCZ-83: clipboard capture reuses the shortcut endpoint; the web session
+    // cookie authenticates, and jina enrichment runs server-side (can be slow).
+    url: (body: { url: string; folderId?: string | null }) =>
+      request<CaptureResponse>('/api/capture', { method: 'POST', body, timeoutMs: 90_000 }),
   },
 
   notes: {

@@ -372,6 +372,18 @@ export interface SyncDeletion {
   id: string
 }
 
+/** POST /api/capture response (shared by the iOS shortcut and the web clipboard capture). */
+export interface CaptureResponse {
+  ok: boolean
+  note: {
+    id: string
+    title: string
+    url: string
+    rev: number
+    folder_id: string | null
+  }
+}
+
 export interface SyncResponse {
   cursor: number
   full: boolean

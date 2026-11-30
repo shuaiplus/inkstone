@@ -85,6 +85,22 @@ const allowed = new Map([
   ["src/client/features/workspace/reading-position.ts", [
     "// Reading position is optional when browser storage is unavailable.",
   ]],
+  ["src/client/lib/api.ts", [
+    "// CKCZ-83: clipboard capture reuses the shortcut endpoint; the web session",
+    "// cookie authenticates, and jina enrichment runs server-side (can be slow).",
+  ]],
+  ["src/client/lib/capture.ts", [
+    "/** CKCZ-83: one-tap clipboard capture for the web app (session auth, no API key setup). */",
+    "/**\n * Extracts the first http(s) URL from arbitrary clipboard text, trimming the\n * trailing punctuation prose picks up. A closing parenthesis is only dropped\n * when unbalanced, so wiki URLs like /wiki/Foo_(bar) survive.\n */",
+    "/**\n * Reads the clipboard, captures the first URL through the same server\n * pipeline the iOS shortcut uses (jina enrichment, MCP write gate), and\n * reports the result as a toast. Never throws - UI callers only need to\n * clear their busy state.\n */",
+    "/** Best-effort: sync pull first, then open - the fresh note is not in the store yet. */",
+    "// A later sync will surface the note; opening stays optional.",
+    "/** Test seam: clears the time-based offer dedupe state. */",
+    "// iOS Safari rejects clipboard reads without a user gesture, so app entry cannot",
+    "// check the clipboard silently; the app offers a tap-to-capture toast instead",
+    "// and dedupes offers by time.",
+    "/** Offers capture on app entry and on refocus after the tab was backgrounded. */",
+  ]],
   ["src/client/lib/autosave.ts", [
     "/**\n * Autosave scheduling for the editor.\n *\n * Short notes save on the user's own `autoSaveDelay`. Long notes add delay as\n * they grow: every save sends the whole body and queues a full-text re-index of\n * it, so typing at the end of a 100k-character note would otherwise cost the\n * same as a fresh paragraph every time the writer pauses. The extra delay is\n * bounded, and content is written to the local outbox on every keystroke, so a\n * longer debounce never risks the draft.\n */",
     "/** Notes at or below this size save exactly on the user's configured delay. */",
@@ -142,6 +158,9 @@ const allowed = new Map([
     "// so references inside them count even though stripCodeRegions discards",
     "// them as ordinary code regions.",
     "// A closing fence may only be followed by spaces or tabs.",
+  ]],
+  ["src/shared/types.ts", [
+    "/** POST /api/capture response (shared by the iOS shortcut and the web clipboard capture). */",
   ]],
   ["src/worker/attachments/references.ts", [
     "// Retained versions must remain restorable after unused attachments are pruned.",
