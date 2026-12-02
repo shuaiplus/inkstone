@@ -7,6 +7,7 @@ import { drainAiIndexQueue } from './mcp/ai-search'
 import { drainDistillQueue } from './routes/distill'
 import { runWikiLint } from './routes/lint'
 import { runVocabPush } from './lib/vocab-push'
+import { runWorkoutReminders } from './lib/push-triggers'
 import { shouldRunBackupSweep, shouldRunMaintenance } from './lib/cron-schedule'
 import { createOAuthProvider, providerForScheduled } from './mcp/oauth'
 import { purgeRevokedMcpApiKeys } from './mcp/api-keys'
@@ -56,6 +57,11 @@ export default {
         runVocabPush(env).catch((error) => {
           console.warn('[vocab-push] cron failed:', error instanceof Error ? error.message : error)
           return { words: 0, quizzes: 0, users: 0 }
+        }),
+        // CKCZ-29: weekly workout reminders; best-effort like the vocab push.
+        runWorkoutReminders(env).catch((error) => {
+          console.warn('[push-triggers] cron failed:', error instanceof Error ? error.message : error)
+          return { sent: 0, users: 0 }
         }),
       ]
       if (backupDue) jobs.push(runScheduledBackups(env))

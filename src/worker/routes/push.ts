@@ -17,6 +17,11 @@ import {
   normalizeVocabSchedule,
   putVocabSchedule,
 } from '../lib/vocab-push'
+import {
+  getPushTriggers,
+  normalizePushTriggers,
+  putPushTriggers,
+} from '../lib/push-trigger-settings'
 
 export const pushRoutes = new Hono<AppBindings>()
 
@@ -158,6 +163,20 @@ pushRoutes.put('/vocab-schedule', async (c) => {
   return c.json({ ok: true, schedule })
 })
 
+/** CKCZ-29: per-member trigger switches (distill / lint / workout). */
+pushRoutes.get('/triggers', async (c) => {
+  const userId = c.get('userId')
+  return c.json({ triggers: await getPushTriggers(c.env.DB, userId) })
+})
+
+pushRoutes.put('/triggers', async (c) => {
+  const userId = c.get('userId')
+  const body = await readJson<Record<string, unknown>>(c, JSON_BODY_LIMITS.small)
+  const triggers = normalizePushTriggers(body)
+  await putPushTriggers(c.env.DB, userId, triggers)
+  return c.json({ ok: true, triggers })
+})
+
 /** Test-send: delivers a sample notification to the caller's own devices only. */
 pushRoutes.post('/test', async (c) => {
   const userId = c.get('userId')
@@ -173,10 +192,29 @@ pushRoutes.post('/test', async (c) => {
 })
 
 /**
- * P1 trigger payload: distill completion deep-links straight to the note.
- * Call best-effort only — push must never fail a distill.
+ * CKCZ-29 trigger payloads. Call best-effort only — a push must never fail the
+ * work it reports on.
+ *
+ * Distill runs in batches per member per cron tick, so one notification covers
+ * the batch and deep-links to the last note it processed.
  */
 export async function notifyDistillComplete(
+  db: D1Database,
+  env: AppBindings['Bindings'],
+  userId: string,
+  count: number,
+  note?: { id: string; title: string } | null,
+): Promise<PushDelivery> {
+  const body = count === 1 && note?.title ? note.title : `${count}개 노트 정리 완료`
+  return sendPushToUser(db, env, userId, {
+    title: 'Distill 완료',
+    body,
+    ...(note ? { noteId: note.id, url: `/n/${note.id}` } : {}),
+  })
+}
+
+/** Daily wiki lint report created — deep-links straight to the report note. */
+export async function notifyLintComplete(
   db: D1Database,
   env: AppBindings['Bindings'],
   userId: string,
@@ -184,8 +222,8 @@ export async function notifyDistillComplete(
   noteTitle: string,
 ): Promise<PushDelivery> {
   return sendPushToUser(db, env, userId, {
-    title: 'Distill complete',
-    body: noteTitle || noteId,
+    title: 'Lint 리포트 완료',
+    body: noteTitle,
     noteId,
     url: `/n/${noteId}`,
   })

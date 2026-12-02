@@ -10,6 +10,8 @@ import { getSearchBudgetCap, getSearchBudgetUsage, getSyncPollUsage } from '../l
 import { DATABASE_STATE_KEY } from '../db/schema'
 import { extractWikiLinks, normalizeLinkKey } from '@shared/markdown-utils'
 import { resolveCaptureUserId } from './capture'
+import { notifyLintComplete } from './push'
+import { getPushTriggers } from '../lib/push-trigger-settings'
 
 export const lintRoutes = new Hono<AppBindings>()
 
@@ -216,13 +218,20 @@ export async function runWikiLint(
     if (!report.total_notes) continue
     try {
       const context: McpWriteContext = { env, userId: user_id, ftsEnabled, executionCtx }
-      await createMcpNote(context, {
+      const note = await createMcpNote(context, {
         operationId: `lint-${today}-${user_id}`,
         title: renderReportTitle(report),
         content: renderReportMarkdown(report),
         folderId: await findInboxFolderId(env.DB, user_id),
       })
       reports++
+      try {
+        if ((await getPushTriggers(env.DB, user_id)).lint) {
+          await notifyLintComplete(env.DB, env, user_id, note.id, note.title)
+        }
+      } catch (error) {
+        console.warn(`[lint] push notify failed for ${user_id}: ${error instanceof Error ? error.message : String(error)}`)
+      }
     } catch (error) {
       console.warn(`[lint] cron report failed for ${user_id}: ${error instanceof Error ? error.message : String(error)}`)
     }

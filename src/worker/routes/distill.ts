@@ -12,6 +12,8 @@ import { getAiBudgetStatus, tryConsumeAiBudgetCall } from '../lib/ai-budget'
 import { buildTrimmedStub, cleanYoutubeBody, extractUrlSource, isYouTubeCapture } from '../lib/youtube-clean'
 import { DATABASE_STATE_KEY } from '../db/schema'
 import { resolveCaptureUserId } from './capture'
+import { notifyDistillComplete } from './push'
+import { getPushTriggers } from '../lib/push-trigger-settings'
 
 export const distillRoutes = new Hono<AppBindings>()
 
@@ -127,19 +129,32 @@ export async function drainDistillQueue(
   for (const { user_id } of users) {
     if (processed >= budget) break
     const context: McpWriteContext = { env, userId: user_id, ftsEnabled, executionCtx }
-    processed += await drainUserDistills(context, budget - processed)
+    const batch = await drainUserDistills(context, budget - processed)
+    processed += batch.processed
+    if (batch.distilled > 0) {
+      try {
+        if ((await getPushTriggers(env.DB, user_id)).distill) {
+          await notifyDistillComplete(env.DB, env, user_id, batch.distilled, batch.lastNote)
+        }
+      } catch (error) {
+        console.warn(`[distill] push notify failed for ${user_id}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
   }
   await setMeta(env.DB, CRON_DAILY_META_KEY, today)
   return { processed, limited: false }
 }
 
-async function drainUserDistills(context: McpWriteContext, max: number): Promise<number> {
+async function drainUserDistills(
+  context: McpWriteContext,
+  max: number,
+): Promise<{ processed: number; distilled: number; lastNote: { id: string; title: string } | null }> {
   // Per-user daily AI budget: an over-budget member is skipped here so their
   // rows never starve the shared neuron pool; other users still distill.
   const status = await getAiBudgetStatus(context.env.DB, context.userId)
   if (status.exceeded) {
     console.warn(`[distill] ai budget exceeded for ${context.userId} (${status.used}/${status.cap} calls today) — skipping`)
-    return 0
+    return { processed: 0, distilled: 0, lastNote: null }
   }
   const { results } = await context.env.DB.prepare(
     `SELECT id, title, content, rev FROM notes
@@ -149,16 +164,24 @@ async function drainUserDistills(context: McpWriteContext, max: number): Promise
       ORDER BY created_at ASC LIMIT ?4`,
   ).bind(context.userId, DISTILL_MARKER, DISTILL_SOURCE_MARKER, max).all<DistillCandidateRow>()
   let done = 0
+  let distilled = 0
+  let lastNote: { id: string; title: string } | null = null
   for (const row of results) {
     try {
       const result = await distillOne(context, row)
-      if (result) done++
+      if (result) {
+        done++
+        if (result.ok) {
+          distilled++
+          lastNote = { id: result.note_id, title: result.title }
+        }
+      }
     } catch (error) {
       console.warn('[distill] drain paused:', error instanceof Error ? error.message : error)
       break
     }
   }
-  return done
+  return { processed: done, distilled, lastNote }
 }
 
 async function selectDistillRows(

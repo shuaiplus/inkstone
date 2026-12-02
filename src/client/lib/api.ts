@@ -24,6 +24,7 @@ import type {
   PasswordLoginResult,
   PublicUser,
   PublicNote,
+  PushTriggers,
   SearchResponse,
   SessionInfo,
   ShareInfo,
@@ -495,6 +496,9 @@ export const api = {
         '/api/push/test',
         { method: 'POST', body },
       ),
+    triggers: () => request<{ triggers: PushTriggers }>('/api/push/triggers'),
+    putTriggers: (body: PushTriggers) =>
+      request<{ ok: true; triggers: PushTriggers }>('/api/push/triggers', { method: 'PUT', body }),
   },
 
   share: {

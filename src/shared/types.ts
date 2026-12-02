@@ -144,6 +144,20 @@ export interface UserSettings {
   sync: SyncSettings
 }
 
+/** CKCZ-29: per-member push trigger switches (stored per user, like the vocab schedule). */
+export interface WorkoutReminderSettings {
+  enabled: boolean
+  /** KST weekdays, 0 = Sunday … 6 = Saturday. */
+  days: number[]
+  time: string
+}
+
+export interface PushTriggers {
+  distill: boolean
+  lint: boolean
+  workout: WorkoutReminderSettings
+}
+
 
 export interface NoteSummary {
   id: string

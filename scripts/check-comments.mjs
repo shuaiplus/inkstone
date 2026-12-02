@@ -77,6 +77,8 @@ const allowed = new Map([
   ["src/client/features/settings/PushSettings.tsx", [
     "/** CKCZ-27: per-device Web Push opt-in. Default off; state lives in the push service, not in user settings. */",
     "// toJSON keys are already base64url, matching the server format.",
+    "// CKCZ-29: trigger switches are per member, so they load independently of",
+    "// this device's subscription state.",
   ]],
   ["src/client/features/share/share-form.ts", [
     "// A new or replaced passcode must be at least 4 characters (the server",
@@ -161,6 +163,8 @@ const allowed = new Map([
   ]],
   ["src/shared/types.ts", [
     "/** POST /api/capture response (shared by the iOS shortcut and the web clipboard capture). */",
+    "/** CKCZ-29: per-member push trigger switches (stored per user, like the vocab schedule). */",
+    "/** KST weekdays, 0 = Sunday … 6 = Saturday. */",
   ]],
   ["src/worker/attachments/references.ts", [
     "// Retained versions must remain restorable after unused attachments are pruned.",
@@ -194,6 +198,7 @@ const allowed = new Map([
     "// parameter is still appended to callbacks for conforming clients.",
     "// CKCZ-28: daily word (3x) + quiz (1x) pushes. Best-effort internally;",
     "// the outer catch keeps one flaky user from breaking the shared cron.",
+    "// CKCZ-29: weekly workout reminders; best-effort like the vocab push.",
   ]],
   ["src/worker/lib/ai-budget.test.ts", [
     "// Minimal in-memory D1Database stub: only the app_meta access used by the",
@@ -236,6 +241,13 @@ const allowed = new Map([
   ["src/worker/lib/cron-schedule.ts", [
     "/**\n * Cron gating for the scheduled handler.\n *\n * `wrangler.toml` registers `0 * * * *` and `15,45 * * * *`, so `scheduled()`\n * runs 72 times a day and used to re-run every maintenance job each time:\n * backups, four purges, the OAuth provider purge, AI and FTS queue drains,\n * distill, wiki lint and vocab push, each reading and writing D1 rows even\n * when it has nothing to do.\n *\n * Two cadences replace that:\n * - Backups keep an hourly slot on the hourly trigger, because the per-account\n *   schedule setting goes down to `hourly` and `sixHourly` is the default\n *   (BACKUP_INTERVALS); the sweep itself decides who is due.\n * - Everything else is not minute-critical and runs twice a day, at 01:00 and\n *   13:00 UTC (10:00 and 22:00 KST).\n * Vocab pushes are not gated at all: their KST slots need minute punctuality.\n */",
   ]],
+  ["src/worker/lib/kst-time.ts", [
+    "/**\n * Small KST clock helpers shared by the scheduled push jobs (vocab, workout).\n * Korea has no DST, so a fixed +9h offset is exact.\n */",
+    "/** Current time in KST as a calendar day plus minutes since midnight. */",
+    "/** Parses `HH:MM` into minutes since midnight; null when malformed. */",
+    "/** True while inside the send window after a slot's configured time. */",
+    "/** Weekday for a `YYYY-MM-DD` calendar day, 0 = Sunday; -1 when unparseable. */",
+  ]],
   ["src/worker/lib/notify.ts", [
     "/**\n * How long continuous editing may postpone an FTS re-index. Every save re-arms\n * the settle window, so without this a note typed for minutes would stay out of\n * the index until the writer paused; past this budget the burst indexes the\n * current state once and the window starts over.\n */",
     "/**\n * Round budget for one deferral window. A round either indexes what has\n * settled or waits one more window, so this caps how many waits (and forced\n * passes) a single window may spend before the next budget restarts.\n */",
@@ -253,6 +265,14 @@ const allowed = new Map([
   ]],
   ["src/worker/lib/oauth-request.ts", [
     "// Rebuild after consuming the bounded body so the provider can read it once.",
+  ]],
+  ["src/worker/lib/push-trigger-settings.ts", [
+    "/**\n * CKCZ-29: per-member push trigger switches. Stored as one JSON meta row per\n * user (same pattern as the CKCZ-28 vocab schedule), so triggers are isolated\n * between members and never touch the shared settings payload.\n */",
+    "/** A workout slot counts as due for this long after its configured time. */",
+    "/** True when the workout reminder should fire for this KST day/minute. */",
+  ]],
+  ["src/worker/lib/push-triggers.ts", [
+    "/**\n * CKCZ-29: weekly workout-plan reminder. Runs on every scheduled tick and\n * fires once per KST day for members whose workout days/time are due. The\n * per-day sent marker keeps the two crons from double-sending.\n */",
   ]],
   ["src/worker/lib/request.ts", [
     "// CF-Connecting-IP is injected by the Cloudflare edge and cannot be",
@@ -307,9 +327,6 @@ const allowed = new Map([
     "/** Whole days from VOCAB_START_DAY to `day` (`YYYY-MM-DD`); clamps at 0. */",
     "/**\n * Deterministic rotation: day `dayIndex`, slot `slotIndex` (0-2) takes 5\n * consecutive words starting at `(dayIndex * 15 + slotIndex * 5) % N`,\n * wrapping around the pool end.\n */",
     "/** All words scheduled for one day (the 3 slots concatenated, in order). */",
-    "/** Current time in KST as a calendar day plus minutes since midnight. */",
-    "/** Parses `HH:MM` into minutes since midnight; null when malformed. */",
-    "/** True while inside the send window after a slot's configured time. */",
     "/** Master toggle for word + quiz pushes. Default off (CKCZ-27 convention). */",
     "/** Three word-push times, `HH:MM` KST. */",
     "/** Quiz-push time, `HH:MM` KST. */",
@@ -461,7 +478,9 @@ const allowed = new Map([
     "/**\n * Sends a payload to every subscription owned by one user. Best-effort: per\n * subscription errors are counted, expired endpoints (404/410 Gone) delete\n * their row, and the whole call never throws.\n */",
     "/**\n * CKCZ-28: per-user vocab/quiz push schedule. Member-isolated (keyed by the\n * caller's user id), default off; send times are `HH:MM` in KST.\n */",
     "/** Test-send: delivers a sample notification to the caller's own devices only. */",
-    "/**\n * P1 trigger payload: distill completion deep-links straight to the note.\n * Call best-effort only — push must never fail a distill.\n */",
+    "/** CKCZ-29: per-member trigger switches (distill / lint / workout). */",
+    "/**\n * CKCZ-29 trigger payloads. Call best-effort only — a push must never fail the\n * work it reports on.\n *\n * Distill runs in batches per member per cron tick, so one notification covers\n * the batch and deep-links to the last note it processed.\n */",
+    "/** Daily wiki lint report created — deep-links straight to the report note. */",
   ]],
   ["src/worker/routes/query.ts", [
     "// top-N per index for the RRF merge",

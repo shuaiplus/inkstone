@@ -3,6 +3,7 @@ import { getMeta, setMeta } from '../db/metadata'
 import { tryConsumeAiBudgetCall } from './ai-budget'
 import { hasChatProvider, runChatModel } from './ai-chat'
 import { sendPushToUser } from '../routes/push'
+import { isSlotDue, parseSlotTime, toKstDayAndMinutes } from './kst-time'
 
 /**
  * CKCZ-28: daily English word + quiz push notifications.
@@ -115,28 +116,7 @@ export function selectDayWords(pool: VocabWord[], dayIndex: number): VocabWord[]
   return out
 }
 
-/** Current time in KST as a calendar day plus minutes since midnight. */
-export function toKstDayAndMinutes(now: Date): { day: string; minutes: number } {
-  const kst = new Date(now.getTime() + 9 * 3_600_000)
-  return {
-    day: kst.toISOString().slice(0, 10),
-    minutes: kst.getUTCHours() * 60 + kst.getUTCMinutes(),
-  }
-}
-
-/** Parses `HH:MM` into minutes since midnight; null when malformed. */
-export function parseSlotTime(value: unknown): number | null {
-  if (typeof value !== 'string') return null
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
-  if (!match) return null
-  return Number.parseInt(match[1]!, 10) * 60 + Number.parseInt(match[2]!, 10)
-}
-
-/** True while inside the send window after a slot's configured time. */
-export function isSlotDue(nowMinutes: number, slotMinutes: number, windowMinutes = VOCAB_SLOT_WINDOW_MINUTES): boolean {
-  const elapsed = nowMinutes - slotMinutes
-  return elapsed >= 0 && elapsed < windowMinutes
-}
+export { isSlotDue, parseSlotTime, toKstDayAndMinutes } from './kst-time'
 
 export interface VocabSchedule {
   /** Master toggle for word + quiz pushes. Default off (CKCZ-27 convention). */
