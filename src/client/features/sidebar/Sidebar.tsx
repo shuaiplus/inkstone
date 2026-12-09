@@ -1,6 +1,6 @@
 import { APP_SHORTCUTS } from '../../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDown, ArrowUp, ChevronRight, Clock, CornerUpLeft, FilePlus2, FileText, FolderClosed, FolderInput, FolderOpen, FolderPlus, Hash, Inbox, LogOut, Moon, MoreHorizontal, Palette, PanelLeft, PanelLeftClose, Pencil, Plus, Settings, Star, Sun, Trash2, Waypoints, } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, ChevronRight, Clock, CornerUpLeft, FilePlus2, FileText, FolderClosed, FolderInput, FolderOpen, FolderPlus, Hash, Inbox, LogOut, Moon, MoreHorizontal, Palette, PanelLeft, PanelLeftClose, Pencil, PencilRuler, Plus, Settings, Star, Sun, Trash2, Waypoints, } from 'lucide-react';
 import { LIMITS } from '@shared/constants';
 import type { NoteSummary, Tag, ViewKind } from '@shared/types';
 import { compareTagNames } from '@shared/markdown-utils';
@@ -10,7 +10,7 @@ import { Menu, Tooltip, confirm, useContextMenu, type MenuItem } from '../../com
 import { switchThemeWithTransition, useUi } from '../../store/ui';
 import { useSession } from '../../store/session';
 import { useUpdate } from '../../store/update';
-import { createContextualNote, useFolderTree, useNavigationCounts, useNotes, type FolderNode } from '../../store/notes';
+import { createContextualDrawing, createContextualNote, useFolderTree, useNavigationCounts, useNotes, type FolderNode } from '../../store/notes';
 import { folderDescendantIds, folderPath, folderPathLabel, openFolderView } from '../../lib/folders';
 import { FolderAppearance, FolderPicker } from '../folders/FolderPicker';
 import { TagAppearance } from '../tags/TagAppearance';
@@ -88,6 +88,7 @@ function SidebarRail({ onExpand }: {
         <RailButton label={t("navigation.trash")} active={view === 'trash'} icon={<Trash2 size={16}/>} onClick={() => openView('trash')}/>
         <div className="my-1 h-px w-6 bg-[var(--border-subtle)]"/>
         <RailButton label={t("common.new_note")} combo={APP_SHORTCUTS.newNote} accent icon={<FilePlus2 size={16}/>} onClick={() => void createContextualNote()}/>
+        <RailButton label={t('drawing.new_note')} icon={<PencilRuler size={16}/>} onClick={() => void createContextualDrawing()}/>
       </div>
 
       <span className="flex-1"/>
@@ -371,6 +372,9 @@ export function FolderSection({ mobile = false }: { mobile?: boolean }) {
         <div className="flex items-center">
         <Tooltip label={t("common.new_note")} combo={APP_SHORTCUTS.newNote}>
           <IconButton label={t("common.new_note")} size="sm" onClick={() => void createContextualNote()}><FilePlus2 size={13}/></IconButton>
+        </Tooltip>
+        <Tooltip label={t('drawing.new_note')}>
+          <IconButton label={t('drawing.new_note')} size="sm" onClick={() => void createContextualDrawing()}><PencilRuler size={13}/></IconButton>
         </Tooltip>
         <Tooltip label={t("common.new_folder")}>
           <IconButton label={t("common.new_folder")} size="sm" disabled={creating} onClick={() => void create(null)}>

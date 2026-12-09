@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { createPortal } from 'react-dom'
 import { get, set } from 'idb-keyval'
 import type { ExcalidrawInitialDataState, ExcalidrawProps, LibraryItems } from '@excalidraw/excalidraw/types'
+import { LIMITS } from '@shared/constants'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { confirm, useDialogFocus, useLockScroll } from '../../components/overlay'
 import { Button } from '../../components/primitives'
@@ -9,12 +10,13 @@ import { loadExcalidrawEditor } from '../../lib/excalidraw/runtime'
 import { compactDrawingScene, DRAWING_IMAGE_MAX_BYTES, drawingImageBytes, parseDrawingScene, serializeDrawingScene } from '../../lib/excalidraw/scene'
 import { t, useLocale, type MessageKey } from '../../lib/i18n'
 
-export default function DrawingDialog({ source, name, userId, onSave, onClose }: {
+export default function DrawingDialog({ source, name, userId, onSave, onClose, onRename }: {
   source: string
   name: string
   userId?: string
   onSave: (source: string) => MessageKey | null
   onClose: () => void
+  onRename?: (name: string) => void
 }) {
   const locale = useLocale()
   const titleId = useId()
@@ -24,6 +26,7 @@ export default function DrawingDialog({ source, name, userId, onSave, onClose }:
   const baseline = useRef<string | null>(null)
   const asking = useRef(false)
   const [ready, setReady] = useState(false)
+  const [savedAt, setSavedAt] = useState(0)
   const [error, setError] = useState<MessageKey | null>(null)
   const [theme, setTheme] = useState(getTheme)
   const [engine, setEngine] = useState<Awaited<ReturnType<typeof loadExcalidrawEditor>> | null>(null)
@@ -77,6 +80,12 @@ export default function DrawingDialog({ source, name, userId, onSave, onClose }:
     }
   }, [])
 
+  useEffect(() => {
+    if (!savedAt) return
+    const timeout = window.setTimeout(() => setSavedAt(0), 2_000)
+    return () => window.clearTimeout(timeout)
+  }, [savedAt])
+
   function hasChanges() {
     if (!current.current || baseline.current === null) return false
     try {
@@ -107,7 +116,13 @@ export default function DrawingDialog({ source, name, userId, onSave, onClose }:
         setError('drawing.images_too_large')
         return
       }
-      setError(onSave(serializeDrawingScene(scene)))
+      const serialized = serializeDrawingScene(scene)
+      const problem = onSave(serialized)
+      setError(problem)
+      if (!problem && onRename) {
+        baseline.current = serialized
+        setSavedAt(Date.now())
+      }
     } catch {
       setError('drawing.invalid_scene')
     }
@@ -125,8 +140,14 @@ export default function DrawingDialog({ source, name, userId, onSave, onClose }:
     <div ref={panel} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={titleId} data-drawing-dialog onKeyDown={onDialogKeyDown}
       className="app-viewport-fixed fixed z-[240] flex flex-col overflow-hidden bg-[var(--bg-editor)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none">
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3">
-        <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-semibold">{t('drawing.title')}</h2>
-        <Button ref={cancel} variant="secondary" onClick={() => void requestClose()}>{t('common.cancel')}</Button>
+        <h2 id={titleId} className={onRename ? 'sr-only' : 'min-w-0 flex-1 truncate text-sm font-semibold'}>{t('drawing.title')}</h2>
+        {onRename && <input type="text" value={name} maxLength={LIMITS.titleMaxLength}
+          aria-label={t('drawing.note_title')} placeholder={t('drawing.untitled_note')}
+          className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold focus:border-[var(--accent)] focus:outline-none"
+          onChange={(event) => onRename(event.currentTarget.value)}
+          onBlur={(event) => onRename(event.currentTarget.value.trim())}/>}
+        {savedAt > 0 && <span role="status" className="text-xs text-[var(--text-secondary)]">{t('drawing.saved')}</span>}
+        <Button ref={cancel} variant="secondary" onClick={() => void requestClose()}>{t(onRename ? 'common.close' : 'common.cancel')}</Button>
         <Button variant="primary" disabled={!ready} onClick={save}>{t('common.save')}</Button>
       </header>
       {(error || !initialData) && <p role="alert" className="shrink-0 px-3 py-2 text-sm text-[var(--danger)]">{t(error ?? 'drawing.invalid_scene')}</p>}

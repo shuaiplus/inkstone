@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mergeSettings, mergeSettingsPatch } from '@shared/constants'
 import type { NoteSummary } from '@shared/types'
 import { initI18n, t } from '../../lib/i18n'
+import { EMPTY_DRAWING_NOTE, readDrawingNote } from '../../lib/excalidraw/drawing-note'
 import { useNotes } from '../../store/notes'
 import { useSession } from '../../store/session'
 import { useUi } from '../../store/ui'
@@ -14,7 +15,17 @@ vi.mock('../../editor/CodeEditor', () => ({
     createElement('div', { 'data-editor-live': String(live) }, value),
 }))
 vi.mock('../preview/Preview', () => ({
-  Preview: () => createElement('div', { 'data-test-preview': true }),
+  Preview: ({ onEditDrawing }: { onEditDrawing?: (line: number, source: string) => void }) =>
+    createElement('button', { 'data-test-preview': true, onClick: () => onEditDrawing?.(2, '') }),
+}))
+
+const { saveResult } = vi.hoisted(() => ({ saveResult: vi.fn() }))
+vi.mock('./DrawingDialog', () => ({
+  default: ({ source, onClose, onSave }: {
+    source: string; onClose: () => void; onSave: (text: string) => string | null
+  }) => createElement('div', { 'data-test-drawing': source },
+    createElement('button', { 'data-test-drawing-close': true, onClick: onClose }),
+    createElement('button', { 'data-test-drawing-save': true, onClick: () => saveResult(onSave('{"elements":[]}')) })),
 }))
 
 let root: Root
@@ -34,6 +45,7 @@ beforeEach(async () => {
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }))
   await initI18n()
+  saveResult.mockClear()
   mobile = false
   const previous = useSession.getState()
   restoreSession = () => useSession.setState(previous)
@@ -109,5 +121,40 @@ describe('workspace live rendering toggle', () => {
     await act(() => root.render(createElement(Workspace)))
     expect(container.querySelector('[role="switch"]')).toBeNull()
     expect(container.querySelector('[data-test-preview]')).not.toBeNull()
+  })
+})
+
+describe('workspace drawing notes', () => {
+  it('opens the canvas without CodeMirror, saves in place, and reopens the saved scene', async () => {
+    const originalEditContent = useNotes.getState().editContent
+    useNotes.setState({
+      contents: { [note.id]: EMPTY_DRAWING_NOTE },
+      editContent: (id, content) => useNotes.setState({ contents: { [id]: content } }),
+    })
+    try {
+      await act(() => root.render(createElement(Workspace)))
+      expect(container.querySelector('[data-test-drawing]')?.getAttribute('data-test-drawing')).toBe('')
+      expect(container.querySelector('[data-editor-live]')).toBeNull()
+      await act(() => container.querySelector<HTMLButtonElement>('[data-test-drawing-save]')!.click())
+      expect(saveResult).toHaveBeenLastCalledWith(null)
+      expect(readDrawingNote(useNotes.getState().contents[note.id]!)?.source.trim()).toBe('{"elements":[]}')
+      expect(container.querySelector('[data-test-drawing]')).not.toBeNull()
+      await act(() => container.querySelector<HTMLButtonElement>('[data-test-drawing-close]')!.click())
+      expect(container.querySelector('[data-test-drawing]')).toBeNull()
+      await act(() => container.querySelector<HTMLButtonElement>('[data-test-preview]')!.click())
+      expect(container.querySelector('[data-test-drawing]')?.getAttribute('data-test-drawing')?.trim()).toBe('{"elements":[]}')
+    } finally {
+      await act(() => useNotes.setState({ editContent: originalEditContent }))
+    }
+  })
+
+  it('does not overwrite a remotely changed drawing that is open', async () => {
+    useNotes.setState({ contents: { [note.id]: EMPTY_DRAWING_NOTE } })
+    await act(() => root.render(createElement(Workspace)))
+    const remoteContent = EMPTY_DRAWING_NOTE.replace('```excalidraw\n', '```excalidraw\n{"elements":[],"appState":{}}\n')
+    await act(() => useNotes.setState({ contents: { [note.id]: remoteContent } }))
+    await act(() => container.querySelector<HTMLButtonElement>('[data-test-drawing-save]')!.click())
+    expect(saveResult).toHaveBeenLastCalledWith('drawing.changed')
+    expect(useNotes.getState().contents[note.id]).toBe(remoteContent)
   })
 })

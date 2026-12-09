@@ -1,6 +1,6 @@
 import { APP_SHORTCUTS, NOTE_LIST_SHORTCUTS } from '../../lib/shortcuts';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownWideNarrow, CheckSquare2, Columns2, Copy, FileCode, FileDown, FileText, FolderInput, Link2, MoreHorizontal, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
+import { Archive, ArrowDownWideNarrow, CheckSquare2, Columns2, Copy, FileCode, FileDown, FileText, FolderInput, Link2, MoreHorizontal, PencilRuler, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit, SortKey, ViewKind } from '@shared/types';
 import { cn } from '../../lib/cn';
 import { groupLabel } from '../../lib/time';
@@ -14,7 +14,7 @@ import { IconButton, Logo } from '../../components/primitives';
 import { Menu, Tooltip, confirm, useContextMenu, type MenuItem } from '../../components/overlay';
 import { Empty, NoteListSkeleton } from '../../components/feedback';
 import { useUi } from '../../store/ui';
-import { createContextualNote, useNotes, useVisibleNotes } from '../../store/notes';
+import { createContextualDrawing, createContextualNote, useNotes, useVisibleNotes } from '../../store/notes';
 import { folderPathLabel } from '../../lib/folders';
 import { FolderPicker } from '../folders/FolderPicker';
 import { t, useLocale, type MessageKey } from "../../lib/i18n";
@@ -255,11 +255,7 @@ export function NoteList() {
                 <ArrowDownWideNarrow size={14}/>
               </IconButton>
             </Tooltip>
-            {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("common.new_note")} combo={APP_SHORTCUTS.newNote}>
-                <IconButton label={t("common.new_note")} size="sm" onClick={() => void createContextualNote()}>
-                  <Plus size={15}/>
-                </IconButton>
-              </Tooltip>)}
+            {view !== 'trash' && view !== 'archived' && <CreateNoteActions />}
             <Tooltip label={t('navigation.close_list')} combo={APP_SHORTCUTS.toggleList}>
               <IconButton label={t('navigation.close_list')} size="sm" onClick={() => useUi.getState().toggleList()}><X size={14}/></IconButton>
             </Tooltip>
@@ -291,11 +287,7 @@ export function NoteList() {
               <ArrowDownWideNarrow size={17}/>
             </IconButton>
           </Tooltip>
-          {view !== 'trash' && view !== 'archived' && (<Tooltip label={t("common.new_note")} combo={APP_SHORTCUTS.newNote}>
-              <IconButton label={t("common.new_note")} size="sm" className="mobile-library-compose" onClick={() => void createContextualNote()}>
-                <Plus size={19}/>
-              </IconButton>
-            </Tooltip>)}
+          {view !== 'trash' && view !== 'archived' && <CreateNoteActions mobile />}
           </>}
         </div>}
 
@@ -322,6 +314,22 @@ export function NoteList() {
 
       <Menu anchor={sortButtonRef} open={sortMenuOpen} onClose={() => setSortMenuOpen(false)} items={sortItems} align="end"/>
     </section>);
+}
+function CreateNoteActions({ mobile = false }: { mobile?: boolean }) {
+    const noteLabel = t('common.new_note');
+    const drawingLabel = t('drawing.new_note');
+    return <>
+      <Tooltip label={noteLabel} combo={APP_SHORTCUTS.newNote}>
+        <IconButton label={noteLabel} size="sm" className={mobile ? 'mobile-library-compose' : undefined} onClick={() => void createContextualNote()}>
+          <Plus size={mobile ? 19 : 15}/>
+        </IconButton>
+      </Tooltip>
+      <Tooltip label={drawingLabel}>
+        <IconButton label={drawingLabel} size="sm" className={mobile ? 'mobile-library-drawing' : undefined} onClick={() => void createContextualDrawing()}>
+          <PencilRuler size={mobile ? 17 : 14}/>
+        </IconButton>
+      </Tooltip>
+    </>;
 }
 const NoteRow = memo(function NoteRow({ note, highlight, density, tagColors, position, total, onRangeSelect, }: {
     note: NoteSummary;

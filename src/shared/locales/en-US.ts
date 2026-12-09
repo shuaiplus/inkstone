@@ -1,5 +1,9 @@
 export const EN_US_MESSAGES = {
     "drawing.insert": "Insert drawing",
+    "drawing.new_note": "New drawing",
+    "drawing.untitled_note": "Untitled drawing",
+    "drawing.note_title": "Drawing title",
+    "drawing.saved": "Saved",
     "drawing.title": "Drawing editor",
     "drawing.discard_title": "Discard drawing changes?",
     "drawing.discard_description": "Changes since you opened the drawing will be lost.",

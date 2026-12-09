@@ -39,7 +39,9 @@ Every new account automatically receives two standard starter notes, one in Chin
 
 ## Drawings in notes
 
-Choose **Insert drawing** from the command palette or the editor's **Code and diagrams** menu. Save to store the drawing as an `excalidraw` Markdown fence. Select **Edit drawing** in the preview to reopen it. Public links display a read-only drawing.
+Choose **New drawing** beside **New note** or in the command palette to create a drawing-only note that opens directly on the canvas. Save keeps the canvas open; close it to return to the read-only preview, where normal note actions such as sharing and version history are available.
+
+Choose **Insert drawing** from the command palette or the editor's **Code and diagrams** menu to embed a drawing in a Markdown note. Save to store the drawing as an `excalidraw` Markdown fence. Select **Edit drawing** in the preview to reopen it. Public links display a read-only drawing.
 
 Images stay inside the drawing, so Markdown exports and backups are self-contained. Encoded images are limited to 1 MB per drawing, and the full note is limited to 1.9 MB. The drawing editor is available offline after the app finishes preparing its offline cache; browsing the online Excalidraw library still requires a connection.
 

@@ -541,7 +541,8 @@
   min-width: 0;
   flex: 1;
 }
-.mobile-note-list > header .mobile-library-sort {
+.mobile-note-list > header .mobile-library-sort,
+.mobile-note-list > header .mobile-library-drawing {
   flex: 0 0 44px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;

@@ -1,6 +1,10 @@
 import type { MessageKey } from './en-US';
 export const ZH_CN_MESSAGES = {
     "drawing.insert": "插入绘图",
+    "drawing.new_note": "新建绘图",
+    "drawing.untitled_note": "无标题绘图",
+    "drawing.note_title": "绘图标题",
+    "drawing.saved": "已保存",
     "drawing.title": "绘图编辑器",
     "drawing.discard_title": "放弃绘图更改？",
     "drawing.discard_description": "打开绘图后所做的更改将丢失。",

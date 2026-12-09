@@ -6,12 +6,13 @@ import { truncateText } from '@shared/text-utils';
 import { cn } from '../../lib/cn';
 import { api } from '../../lib/api';
 import { fuzzyFilter, splitByRanges, type FuzzyMatch } from '../../lib/fuzzy';
+import { readDrawingNote } from '../../lib/excalidraw/drawing-note';
 import { useDebounced, useNow } from '../../lib/hooks';
 import { shortTime } from '../../lib/time';
 import { IconButton, Kbd } from '../../components/primitives';
 import { Tooltip, useDialogFocus, useEscape, useLockScroll } from '../../components/overlay';
 import { useUi } from '../../store/ui';
-import { createContextualNote, useNotes } from '../../store/notes';
+import { createContextualDrawing, createContextualNote, useNotes } from '../../store/notes';
 import { folderPathLabel, openFolderView } from '../../lib/folders';
 import { useSession } from '../../store/session';
 import { t, useLocale } from "../../lib/i18n";
@@ -52,6 +53,19 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
     const deleteNote = useNotes((s) => s.deleteNote);
     const patchNote = useNotes((s) => s.patchNote);
     const activeNoteId = useUi((s) => s.activeNoteId);
+    const selectActiveDrawing = useMemo(() => {
+        let previousContent: string | undefined;
+        let isDrawing = false;
+        return (state: ReturnType<typeof useNotes.getState>) => {
+            const content = activeNoteId ? state.contents[activeNoteId] : undefined;
+            if (content !== previousContent) {
+                previousContent = content;
+                isDrawing = content !== undefined && readDrawingNote(content) !== null;
+            }
+            return isDrawing;
+        };
+    }, [activeNoteId]);
+    const activeDrawing = useNotes(selectActiveDrawing);
     const recentNoteIds = useUi((s) => s.recentNoteIds);
     const openPanel = useUi((s) => s.openPanel);
     const openView = useUi((s) => s.openView);
@@ -100,6 +114,14 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 run: () => void createContextualNote(),
             },
             {
+                id: 'cmd-new-drawing',
+                kind: 'command',
+                label: t('drawing.new_note'),
+                icon: <PencilRuler size={14}/>,
+                group: t('command.commands'),
+                run: () => void createContextualDrawing(),
+            },
+            {
                 id: 'cmd-new-folder',
                 kind: 'command',
                 label: t("common.new_folder"),
@@ -107,7 +129,7 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 group: t("command.commands"),
                 run: () => void createFolder(),
             },
-            ...(activeNote && !activeNote.deletedAt ? [{
+            ...(activeNote && !activeNote.deletedAt && !activeDrawing ? [{
                 id: 'cmd-insert-drawing',
                 kind: 'command' as const,
                 label: t('drawing.insert'),
@@ -254,6 +276,7 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
         ];
     }, [
         activeNoteId,
+        activeDrawing,
         appearanceTheme,
         locale,
         createFolder,
@@ -291,7 +314,7 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 run: () => void openNote(note.id),
             }));
             const quick = commands
-                .filter((c) => ['cmd-new', 'cmd-settings', 'cmd-graph', 'cmd-shortcuts'].includes(c.id))
+                .filter((c) => ['cmd-new', 'cmd-new-drawing', 'cmd-settings', 'cmd-graph', 'cmd-shortcuts'].includes(c.id))
                 .map<Item>((c) => ({ ...c, score: 0 }));
             return [...recent, ...quick];
         }
