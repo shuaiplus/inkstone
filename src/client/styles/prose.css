@@ -988,6 +988,74 @@
 }
 
 
+.ink-prose .excalidraw-block {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45em;
+  margin: 1em 0;
+  padding: clamp(8px, 2vw, 14px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  background: var(--bg-inset);
+}
+.ink-prose .excalidraw-edit {
+  justify-self: end;
+  min-block-size: 32px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-sm);
+  background: var(--bg-overlay);
+  color: var(--text-primary);
+  font-size: 0.82em;
+  cursor: pointer;
+}
+.ink-prose .excalidraw-edit:hover,
+.ink-prose .excalidraw-edit:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ink-prose .excalidraw-output {
+  min-inline-size: 0;
+  color: var(--text-tertiary);
+  font-size: 0.9em;
+}
+.ink-prose .excalidraw-output[aria-busy='true'],
+.ink-prose .excalidraw-output[data-excalidraw-state='empty'] {
+  display: grid;
+  place-items: center;
+  min-block-size: 4em;
+  text-align: center;
+}
+.ink-prose .excalidraw-output > img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: min(70vh, 720px);
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+  background: transparent;
+  cursor: default;
+}
+.ink-prose .excalidraw-error {
+  color: var(--danger);
+}
+.ink-prose .excalidraw-output summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.ink-prose .excalidraw-output pre {
+  max-block-size: 18em;
+  overflow: auto;
+  color: var(--text-secondary);
+}
+@media (pointer: coarse) {
+  .ink-prose .excalidraw-edit {
+    min-block-size: 44px;
+  }
+}
+
 .ink-hit {
   background: var(--accent-soft);
   color: var(--text-primary);
@@ -1005,6 +1073,7 @@
     color: #000;
   }
   .ink-prose .code-copy,
+  .ink-prose .excalidraw-edit,
   .ink-prose .heading-anchor {
     display: none;
   }

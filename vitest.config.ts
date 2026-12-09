@@ -2,6 +2,17 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 const resolve = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const nodeTests = [
+  'src/worker/lib/request.test.ts',
+  'src/client/demo/backend.test.ts',
+  'src/worker/lib/obsidian-import.test.ts',
+  'tests/attachment-references.test.ts',
+  'tests/auth-password.test.ts',
+  'tests/backup-retention.test.ts',
+  'tests/export-lease.test.ts',
+  'tests/note-content-limit.test.ts',
+  'tests/oauth-request.test.ts',
+]
 
 export default defineConfig({
   resolve: {
@@ -18,7 +29,7 @@ export default defineConfig({
           name: 'jsdom',
           environment: 'jsdom',
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
-          exclude: ['src/worker/lib/request.test.ts', 'src/client/demo/backend.test.ts', 'src/worker/lib/obsidian-import.test.ts', 'tests/backup-retention.test.ts'],
+          exclude: nodeTests,
         },
       },
       {
@@ -26,7 +37,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/worker/lib/request.test.ts', 'src/client/demo/backend.test.ts', 'src/worker/lib/obsidian-import.test.ts', 'tests/backup-retention.test.ts'],
+          include: nodeTests,
         },
       },
     ],

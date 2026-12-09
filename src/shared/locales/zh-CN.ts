@@ -1,5 +1,26 @@
 import type { MessageKey } from './en-US';
 export const ZH_CN_MESSAGES = {
+    "drawing.insert": "插入绘图",
+    "drawing.new_note": "新建绘图",
+    "drawing.untitled_note": "无标题绘图",
+    "drawing.note_title": "绘图标题",
+    "drawing.saved": "已保存",
+    "drawing.title": "绘图编辑器",
+    "drawing.discard_title": "放弃绘图更改？",
+    "drawing.discard_description": "打开绘图后所做的更改将丢失。",
+    "drawing.discard": "放弃更改",
+    "drawing.images_too_large": "嵌入的图片编码后共超过 1 MB。请移除图片或换用更小的图片后再保存。",
+    "drawing.note_too_large": "此绘图会使笔记超过 1.9 MB 的上限。请缩小绘图或将其移至较小的笔记。",
+    "drawing.cannot_insert": "无法在此处插入绘图。请检查是否有未闭合的 Markdown 块，或笔记是否过大。",
+    "drawing.changed": "打开绘图后笔记已有更改。请重新打开绘图，以编辑最新版本。",
+    "drawing.invalid_scene": "绘图数据无效，请检查绘图的 Markdown 源码。",
+    "drawing.editor_unavailable": "无法加载绘图编辑器。",
+    "markdown.excalidraw_drawing": "Excalidraw 绘图",
+    "markdown.excalidraw_loading": "正在渲染绘图…",
+    "markdown.excalidraw_empty": "空白绘图",
+    "markdown.excalidraw_failed": "无法渲染此绘图",
+    "markdown.excalidraw_source": "绘图源码",
+    "markdown.excalidraw_edit": "编辑绘图",
     "editor.search.find": "查找",
     "editor.search.replace": "替换",
     "editor.search.find_in_note": "在当前笔记中查找",
@@ -1364,4 +1385,5 @@ console.log(\`Hello, \${name}!\`)
 
 按 \`Ctrl + ,\` 可以修改界面语言、主题、排版、编辑器、同步和备份。读到这里，你已经知道使用 Inkstone 所需的一切；可以保留这篇速查，也可以放心删除它，开始写自己的内容。 #入门
 `,
+    "settings.vietnamese": "Tiếng Việt",
 } as const satisfies Record<MessageKey, string>;

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import { DEFAULT_SETTINGS } from '@shared/constants'
+import { resolveAppLocale } from '@shared/locale'
 import { isBitmapAvatarDataUrl, PROFILE_NAME_MAX_LENGTH } from '@shared/avatar'
 import type { AppLocale, SessionInfo, UserSettings } from '@shared/types'
 import type { AppBindings, Env } from '../env'
@@ -125,7 +126,7 @@ async function gate(env: Env): Promise<RegistrationDecision> {
 
 authRoutes.post('/register', async (c) => {
   const body = await readJson<{ username?: string; password?: string; locale?: string }>(c, 4096)
-  const locale = normalizeLocale(body.locale ?? c.req.header('Accept-Language'))
+  const locale = resolveAppLocale(body.locale ?? c.req.header('Accept-Language'), 'zh-CN')
   const rawUsername = typeof body.username === 'string' ? body.username.slice(0, 128) : ''
   const username = normalizeUsername(rawUsername)
   if (!USERNAME_PATTERN.test(username)) {
@@ -383,10 +384,6 @@ async function enforceAttemptBudget(
     }
     throw err
   }
-}
-
-function normalizeLocale(value: unknown): AppLocale {
-  return typeof value === 'string' && value.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
 }
 
 export function normalizeDisplayName(value: unknown): string | null {

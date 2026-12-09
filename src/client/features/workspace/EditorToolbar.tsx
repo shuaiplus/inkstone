@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { EditorView } from '@codemirror/view';
-import { Blocks, Bold, Braces, ChevronDown, Code, FileText, Heading, Highlighter, Image as ImageIcon, Italic, Link2, List, ListOrdered, ListTodo, Quote, Search, Sigma, Strikethrough, Table } from 'lucide-react';
+import { Blocks, Bold, Braces, ChevronDown, Code, FileText, Heading, Highlighter, Image as ImageIcon, Italic, Link2, List, ListOrdered, ListTodo, PencilRuler, Quote, Search, Sigma, Strikethrough, Table } from 'lucide-react';
 import { IconButton } from '../../components/primitives';
 import { Menu, Tooltip, type MenuItem } from '../../components/overlay';
 import { cn } from '../../lib/cn';
@@ -11,10 +11,11 @@ import { openFindPanel } from '../../editor/search';
 
 type ToolbarMenu = 'heading' | 'reference' | 'image' | 'note' | 'code' | 'math' | 'block';
 
-export function EditorToolbar({ runCommand, view, onPickImage, mobile = false }: {
+export function EditorToolbar({ runCommand, view, onPickImage, onInsertDrawing, mobile = false }: {
     runCommand?: (command: (target: EditorView) => boolean) => void;
     view?: EditorView | null;
     onPickImage: () => void;
+    onInsertDrawing?: () => void;
     mobile?: boolean;
 }) {
     const headingRef = useRef<HTMLButtonElement>(null);
@@ -68,6 +69,7 @@ export function EditorToolbar({ runCommand, view, onPickImage, mobile = false }:
         { id: 'code', label: t('workspace.code_block'), onSelect: run(insertCodeBlock) },
         { id: 'advanced-code', label: t('workspace.enhanced_code_block'), onSelect: run(insertAdvancedCodeBlock) },
         { id: 'mermaid', label: t('workspace.mermaid_diagram'), onSelect: run(insertMermaid), separatorBefore: true },
+        ...(onInsertDrawing ? [{ id: 'drawing', label: t('drawing.insert'), icon: <PencilRuler size={14}/>, onSelect: onInsertDrawing }] : []),
     ];
     const mathItems: MenuItem[] = [
         { id: 'inline-math', label: t('workspace.inline_math'), onSelect: run(toggleInlineMath) },

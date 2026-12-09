@@ -57,6 +57,7 @@ export function SharePanel({ onClose, targetNote, onChanged }: {
             return;
         }
         const noteId = note.id;
+        noteIdRef.current = noteId;
         const controller = new AbortController();
         let cancelled = false;
         setShare(undefined);

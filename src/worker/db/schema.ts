@@ -726,8 +726,6 @@ async function upgradeFtsIdentifiers(db: D1Database): Promise<void> {
     `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notes_fts'`,
   ).first<{ sql: string }>()
   if (!table || !/note_id\s+UNINDEXED/i.test(table.sql)) return
-  // Keep the existing indexed text and rowids. The batch either replaces the
-  // complete index or rolls back, including when an old installation retries.
   await db.batch([
     db.prepare(FTS_STATEMENT.replace('notes_fts', 'notes_fts_identifiers')),
     db.prepare(`INSERT INTO notes_fts_identifiers (rowid, note_id, user_id, title, body)

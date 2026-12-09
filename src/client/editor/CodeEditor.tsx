@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, dropCursor, keymap, lineNumbers, placeholder as placeholderExt, rectangularSelection, } from '@codemirror/view';
 import { foldGutter, indentOnInput, indentUnit, } from '@codemirror/language';
@@ -32,6 +32,7 @@ export interface CodeEditorProps {
     onReady?: (view: EditorView | null) => void;
     onScroll?: (view: EditorView) => void;
     onCursorLine?: (line: number) => void;
+    onEditDrawing?: (line: number, source: string) => void;
     placeholder?: string;
     className?: string;
 }
@@ -40,21 +41,22 @@ export function DeferredCodeEditor({ visible, ...props }: CodeEditorProps & { vi
     useEffect(() => {
         if (visible) setInitialized(true);
     }, [visible]);
-    // Preserve undo history across mode changes once editing has started.
     return visible || initialized ? <CodeEditor {...props}/> : null;
 }
-export function CodeEditor({ value, live = false, noteTitle = '', onHeadings, onChange, settings, sources, handlers, onReady, onScroll, onCursorLine, placeholder = t("editor.start_writing"), className, }: CodeEditorProps) {
+export function CodeEditor({ value, live = false, noteTitle = '', onHeadings, onChange, settings, sources, handlers, onReady, onScroll, onCursorLine, onEditDrawing, placeholder = t("editor.start_writing"), className, }: CodeEditorProps) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
 
-    const cbRef = useRef({ onChange, onScroll, onCursorLine, sources, handlers, onHeadings, noteTitle });
-    cbRef.current = { onChange, onScroll, onCursorLine, sources, handlers, onHeadings, noteTitle };
+    const cbRef = useRef({ onChange, onScroll, onCursorLine, sources, handlers, onHeadings, noteTitle, onEditDrawing });
+    cbRef.current = { onChange, onScroll, onCursorLine, sources, handlers, onHeadings, noteTitle, onEditDrawing };
+    const editDrawing = useCallback((line: number, source: string) => cbRef.current.onEditDrawing?.(line, source), []);
+    const drawingHandler = onEditDrawing ? editDrawing : undefined;
 
     const liveCompartment = useRef(new Compartment());
     const lineNumbersCompartment = useRef(new Compartment());
     const tabSizeCompartment = useRef(new Compartment());
     const placeholderCompartment = useRef(new Compartment());
-    const configuredDisplay = useRef({ live, lineNumbers: settings.lineNumbers });
+    const configuredDisplay = useRef({ live, lineNumbers: settings.lineNumbers, drawingHandler });
 
     useEffect(() => {
         const host = hostRef.current;
@@ -93,7 +95,7 @@ export function CodeEditor({ value, live = false, noteTitle = '', onHeadings, on
             }),
             editorTheme(),
             markdownDecorations,
-            liveCompartment.current.of(live ? livePreview((headings) => cbRef.current.onHeadings?.(headings), () => cbRef.current.noteTitle) : []),
+            liveCompartment.current.of(live ? livePreview((headings) => cbRef.current.onHeadings?.(headings), () => cbRef.current.noteTitle, drawingHandler) : []),
             focusModePlugin,
             typewriterPlugin,
             pasteExtension(cbRef.current.handlers),
@@ -143,9 +145,9 @@ export function CodeEditor({ value, live = false, noteTitle = '', onHeadings, on
     useEffect(() => {
         const view = viewRef.current;
         if (!view) return;
-        if (configuredDisplay.current.live === live && configuredDisplay.current.lineNumbers === settings.lineNumbers)
+        if (configuredDisplay.current.live === live && configuredDisplay.current.lineNumbers === settings.lineNumbers && configuredDisplay.current.drawingHandler === drawingHandler)
             return;
-        configuredDisplay.current = { live, lineNumbers: settings.lineNumbers };
+        configuredDisplay.current = { live, lineNumbers: settings.lineNumbers, drawingHandler };
         view.dispatch({
             effects: lineNumbersCompartment.current.reconfigure(
                 settings.lineNumbers && !live
@@ -153,8 +155,8 @@ export function CodeEditor({ value, live = false, noteTitle = '', onHeadings, on
                     : [],
             ),
         });
-        view.dispatch({ effects: liveCompartment.current.reconfigure(live ? livePreview((headings) => cbRef.current.onHeadings?.(headings), () => cbRef.current.noteTitle) : []) });
-    }, [settings.lineNumbers, live]);
+        view.dispatch({ effects: liveCompartment.current.reconfigure(live ? livePreview((headings) => cbRef.current.onHeadings?.(headings), () => cbRef.current.noteTitle, drawingHandler) : []) });
+    }, [settings.lineNumbers, live, drawingHandler]);
 
     useEffect(() => {
         const view = viewRef.current;

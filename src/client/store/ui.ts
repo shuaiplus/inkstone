@@ -66,6 +66,7 @@ interface UiState {
   backlinksOpen: boolean
   toasts: ToastItem[]
   lightbox: { src: string; alt: string } | null
+  insertDrawingNoteId: string | null
 
 
   theme: ThemePref
@@ -309,6 +310,7 @@ export const useUi = create<UiState>((set, get) => ({
   backlinksOpen: false,
   toasts: [],
   lightbox: null,
+  insertDrawingNoteId: null,
   mobilePane: 'list',
   searchList: false,
   searchRequest: 0,

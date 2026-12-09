@@ -48,24 +48,28 @@ const allowedHanFragments = new Map([
     ]],
 ]);
 const english = readMessages(path.join(localeRoot, 'en-US.ts'), 'EN_US_MESSAGES');
-const chinese = readMessages(path.join(localeRoot, 'zh-CN.ts'), 'ZH_CN_MESSAGES');
-for (const key of english.keys()) {
-    if (!chinese.has(key))
-        failures.push(`missing zh-CN message: ${key}`);
+const translations = {
+    'zh-CN': readMessages(path.join(localeRoot, 'zh-CN.ts'), 'ZH_CN_MESSAGES'),
+    'vi-VN': readMessages(path.join(localeRoot, 'vi-VN.ts'), 'VI_VN_MESSAGES'),
+};
+for (const [key, value] of english) {
     if (!/^[a-z][a-z0-9]*(?:\.[a-z0-9_]+)+$/.test(key))
         failures.push(`invalid English message key: ${key}`);
-    if (forbiddenCjk.test(key))
-        failures.push(`Chinese text used as a message key: ${key}`);
-}
-for (const key of chinese.keys()) {
-    if (!english.has(key))
-        failures.push(`missing en-US message: ${key}`);
-}
-for (const [key, value] of english) {
     if (forbiddenCjk.test(value))
         failures.push(`untranslated en-US message: ${key}`);
-    if (placeholders(value) !== placeholders(chinese.get(key) ?? ''))
-        failures.push(`placeholder mismatch: ${key}`);
+}
+for (const [locale, messages] of Object.entries(translations)) {
+    for (const [key, value] of english) {
+        const translation = messages.get(key);
+        if (!translation?.trim())
+            failures.push(`missing ${locale} message: ${key}`);
+        else if (placeholders(value) !== placeholders(translation))
+            failures.push(`placeholder mismatch (${locale}): ${key}`);
+    }
+    for (const key of messages.keys()) {
+        if (!english.has(key))
+            failures.push(`extra ${locale} message: ${key}`);
+    }
 }
 const englishOnlyPaths = [
     path.resolve('src'),
@@ -142,7 +146,7 @@ if (failures.length) {
     failures.forEach((failure) => console.error(`  ${failure}`));
     process.exit(1);
 }
-console.log(`i18n check passed: ${english.size} English keys with complete en-US and zh-CN resources`);
+console.log(`i18n check passed: ${english.size} message keys across en-US, ${Object.keys(translations).join(', ')}`);
 function placeholders(value) {
     return [...value.matchAll(/\{[A-Za-z0-9_]+\}/g)].map((match) => match[0]).sort().join('|');
 }

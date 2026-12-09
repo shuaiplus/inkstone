@@ -37,14 +37,13 @@
           root.dataset.accent = accent
           root.dataset.background = background
           var storedLocale = localStorage.getItem('inkstone-locale')
-          var locale =
-            storedLocale === 'zh-CN' || storedLocale === 'en-US'
-              ? storedLocale
-              : saved && (saved.language === 'zh-CN' || saved.language === 'en-US')
-                ? saved.language
-                : navigator.language.toLowerCase().startsWith('zh')
-                  ? 'zh-CN'
-                  : 'en-US'
+          var supported = ['zh-CN', 'en-US', 'vi-VN']
+          var browserLanguage = navigator.language.toLowerCase().split('-')[0]
+          var locale = supported.includes(storedLocale)
+            ? storedLocale
+            : saved && supported.includes(saved.language)
+              ? saved.language
+              : browserLanguage === 'vi' ? 'vi-VN' : browserLanguage === 'zh' ? 'zh-CN' : 'en-US'
           root.lang = locale
           document.title = 'Inkstone'
           var description = document.querySelector('meta[name="description"]')

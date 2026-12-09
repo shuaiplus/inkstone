@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { KeyRound, Lock, Moon, Sun } from 'lucide-react';
 import { LIMITS } from '@shared/constants';
 import type { PublicNote } from '@shared/types';
@@ -6,7 +6,7 @@ import { api, ApiError } from '../../lib/api';
 import { fullTime } from '../../lib/time';
 import { readingMinutes, countText } from '@shared/markdown-utils';
 import { renderMarkdown } from '../../lib/markdown/renderer';
-import { enhancePreview, renderPendingMermaid, resetMermaidNode, toggleCodeBlockCollapse } from '../../lib/markdown/enhance';
+import { enhancePreview, renderPendingDrawings, renderPendingMermaid, resetMermaidNode, toggleCodeBlockCollapse } from '../../lib/markdown/enhance';
 import { Avatar, Button, Logo } from '../../components/primitives';
 import { Input } from '../../components/form';
 import { LoadingBlock } from '../../components/feedback';
@@ -111,6 +111,15 @@ export function SharePage({ slug }: {
             cancelled = true;
         };
     }, [rendered, dark]);
+    useLayoutEffect(() => {
+        const host = hostRef.current;
+        if (!host || !rendered || note?.share.slug !== slug) return;
+        let cancelled = false;
+        void renderPendingDrawings(host, dark, {
+            isCurrent: () => !cancelled && hostRef.current === host,
+        });
+        return () => { cancelled = true; };
+    }, [rendered, dark, note?.share.slug, slug]);
     useEffect(() => () => {
         enhancementRevisionRef.current++;
         for (const timer of copyResetTimersRef.current.values())
@@ -263,6 +272,9 @@ function addShareAccess(html: string, slug: string): string {
             body.removeAttribute('aria-busy');
             body.textContent = t("share.embedded_private_notes_are_not_included_in_public_shares");
         }
+    }
+    for (const drawing of template.content.querySelectorAll('[data-excalidraw-line]')) {
+        drawing.removeAttribute('data-excalidraw-line');
     }
     for (const task of template.content.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox')) {
         task.disabled = true;

@@ -21,21 +21,29 @@ Inkstone is a browser-based notebook that runs on Cloudflare Workers. Notes alwa
 
 It is a complete self-hosted application. The deployer retains control of the database, attachments, and runtime environment.
 
-Every new account automatically receives two standard starter notes, one in Chinese and one in English. The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
+Every new account receives two starter notes: English and Simplified Chinese, or English and Vietnamese when the account is created in Vietnamese. The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
 
 ## Features
 
 | Area | Included |
 | --- | --- |
 | Writing | CodeMirror 6 editor, independently editable note titles, **two-note editor groups**, per-group editor/split/preview layouts, synchronized scrolling, outline, **focus mode**, **typewriter mode**, **autosave**, and **version history** |
-| Markdown | GFM tables and task lists, footnotes, Obsidian-style comments, WikiLinks, embeds, block IDs, callouts, details blocks, tabs, **math**, **Mermaid diagrams**, **PrismJS syntax highlighting**, and **Front Matter** |
+| Markdown | GFM tables and task lists, footnotes, Obsidian-style comments, WikiLinks, embeds, block IDs, callouts, details blocks, tabs, **math**, **Mermaid diagrams**, **Excalidraw drawings**, **PrismJS syntax highlighting**, and **Front Matter** |
 | Organization | Nested folders with drag-and-drop ordering, inline tags, favorites, pinning, archive, trash, **wiki links**, backlinks, block references, note embeds, and a relationship graph |
 | Search | D1 FTS5 **full-text search** with Chinese indexing, filters, recent notes, command-palette navigation, and optional private **semantic/hybrid search** powered by Workers AI |
 | **MCP** | Private remote MCP, OAuth 2.1 with PKCE, revocable `ink_...` API keys, standard `search`/`fetch`, bounded reads, revision-safe writes, separate trash permission, and per-account grant management |
 | Reliability | Installable PWA, offline app launch, browser-side cache, **offline write queue and optimistic concurrency control**, immediate local mutations with rollback, stale-sync protection, conflict copies, realtime notifications, and elected-tab polling fallback |
 | Sharing | Public note links with optional access passwords and expiration dates |
 | Portability | JSON and ZIP exports, directly readable **Markdown**, attachment export, and **manual or scheduled WebDAV/S3 backups** |
-| Interface | **Desktop and mobile layouts**, **dark/light themes**, accent colors, Simplified Chinese, English, and owner-only update notifications |
+| Interface | **Desktop and mobile layouts**, **dark/light themes**, accent colors, Simplified Chinese, English, Vietnamese, and owner-only update notifications |
+
+## Drawings in notes
+
+Choose **New drawing** beside **New note** or in the command palette to create a drawing-only note that opens directly on the canvas. Save keeps the canvas open; close it to return to the read-only preview, where normal note actions such as sharing and version history are available.
+
+Choose **Insert drawing** from the command palette or the editor's **Code and diagrams** menu to embed a drawing in a Markdown note. Save to store the drawing as an `excalidraw` Markdown fence. Select **Edit drawing** in the preview to reopen it. Public links display a read-only drawing.
+
+Images stay inside the drawing, so Markdown exports and backups are self-contained. Encoded images are limited to 1 MB per drawing, and the full note is limited to 1.9 MB. The drawing editor is available offline after the app finishes preparing its offline cache; browsing the online Excalidraw library still requires a connection.
 
 ## Data storage
 
@@ -79,7 +87,7 @@ Existing databases are upgraded automatically through versioned, idempotent migr
 | `npm run dev:demo` | Start the reset-on-refresh browser-only demo |
 | `npm run typecheck` | Run TypeScript project checks |
 | `npm run test:unit` | Run the Vitest unit test suite |
-| `npm run i18n:check` | Verify parity between the English and Chinese locale resources |
+| `npm run i18n:check` | Verify message and placeholder parity across all locale resources |
 | `npm run comments:check` | Enforce the source-comment policy |
 | `npm run build` | Type-check and create a production build |
 | `npm run deploy:kv` | Build and deploy with `wrangler.kv.toml` |
@@ -107,3 +115,5 @@ Read [`SECURITY.md`](./SECURITY.md) before reporting a vulnerability. Developmen
 ## License
 
 Inkstone is distributed under the [GNU Lesser General Public License v3.0 only](./LICENSE), using the SPDX identifier `LGPL-3.0-only`.
+
+The drawing editor uses [Excalidraw](https://github.com/excalidraw/excalidraw). See the [Excalidraw and font notices](./public/excalidraw-notices.txt) for their separate licenses.
