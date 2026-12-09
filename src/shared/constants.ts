@@ -16,7 +16,6 @@ export const SESSION_RENEW_BEFORE_MS = SESSION_TTL_MS / 2
 export const LIMITS = {
   passwordMaxLength: 128,
   titleMaxLength: 512,
-  // D1 limits an entire row to 2,000,000 bytes; reserve room for note metadata.
   contentMaxBytes: 1_900_000,
   folderNameMaxLength: 120,
   tagNameMaxLength: 60,

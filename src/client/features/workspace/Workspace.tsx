@@ -1,5 +1,5 @@
 import { APP_SHORTCUTS } from '../../lib/shortcuts';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { ArrowLeft, Columns2, Download, Eye, FileCode, FileDown, FileText, FolderClosed, Hash, History, Link as LinkIcon, ListTree, MoreHorizontal, PanelRightClose, Pencil, Plus, Share2, Star, X, } from 'lucide-react';
 import { cn } from '../../lib/cn';
@@ -15,6 +15,7 @@ import { Drawer, Menu, Tooltip, type MenuItem } from '../../components/overlay';
 import { Segmented } from '../../components/form';
 import { EditorSkeleton, Empty } from '../../components/feedback';
 import { DeferredCodeEditor } from '../../editor/CodeEditor';
+import { cancelDrawingInsertion, findDrawingBlock, insertDrawingBlock, replaceDrawingBlock, type DrawingBlock } from '../../editor/drawing-block';
 import { insertFiles } from '../../editor/paste';
 import { optimizeImageFile } from '../../lib/image';
 import { exportNoteAsHtml, exportNoteAsMarkdown, exportNoteAsPdf } from '../../lib/export-note';
@@ -31,11 +32,24 @@ import { createContextualNote, useActiveNote, useNotes } from '../../store/notes
 import { folderPathLabel, openFolderView } from '../../lib/folders';
 import { useSyncScroll } from './sync-scroll';
 import { captureReadingPosition, readReadingPosition, readingPositionKey, restoreReadingPosition, writeReadingPosition } from './reading-position';
-import { t, useLocale } from "../../lib/i18n";
+import { t, useLocale, type MessageKey } from "../../lib/i18n";
 import { preferredScrollBehavior } from '../../lib/motion';
 const SPLIT_HANDLE_WIDTH = 1;
 const PREVIEW_BORDER_WIDTH = 1;
 const OUTLINE_WIDTH = 168;
+const DrawingDialog = lazy(() => import('./DrawingDialog'));
+
+type DrawingSession = {
+    noteId: string;
+    block: DrawingBlock;
+    inserted?: { from: number; to: number };
+};
+
+function editorHasCurrentContent(view: EditorView, noteId: string): boolean {
+    const source = useNotes.getState().contents[noteId];
+    return source !== undefined && view.state.doc.toString() === source.replace(/\r\n?/g, '\n');
+}
+
 export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
     onMobileBack?: () => void;
     pane?: WorkspacePane | 'active';
@@ -73,7 +87,12 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
     const titleInputRef = useRef<HTMLInputElement>(null);
     const moreButtonRef = useRef<HTMLButtonElement>(null);
     const exportMenuRef = useRef<HTMLButtonElement>(null);
-    const [view, setView] = useState<EditorView | null>(null);
+    const noteId = note?.id;
+    const [editor, setEditor] = useState<{ view: EditorView; noteId: string } | null>(null);
+    const view = editor && editor.noteId === noteId ? editor.view : null;
+    const [drawing, setDrawing] = useState<DrawingSession | null>(null);
+    const [drawingTarget, setDrawingTarget] = useState<{ noteId: string; line: number; source: string } | null>(null);
+    const insertDrawingNoteId = useUi((s) => s.insertDrawingNoteId);
     const readingKey = userId && note ? readingPositionKey(userId, note.id) : null;
     const pendingReadingRef = useRef<{ key: string; position: ReturnType<typeof captureReadingPosition> } | null>(null);
     const readingTimerRef = useRef<number | undefined>(undefined);
@@ -106,7 +125,7 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
     const onEditorReady = useCallback((next: EditorView | null) => {
         editorScrollCleanupRef.current?.();
         editorScrollCleanupRef.current = null;
-        setView(next);
+        setEditor(next && noteId ? { view: next, noteId } : null);
         if (!next) return;
         const scroller = next.scrollDOM;
         const position = readingKey
@@ -125,7 +144,7 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
             window.cancelAnimationFrame(frame);
             scroller.removeEventListener('scroll', onScroll);
         };
-    }, [readingKey, saveReadingPosition]);
+    }, [noteId, readingKey, saveReadingPosition]);
     const [headings, setHeadings] = useState<Heading[]>([]);
     const [moreMenuOpen, setMoreMenuOpen] = useState(false);
     const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -238,6 +257,45 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
         command(view);
         if (!view.dom.querySelector('.ink-note-search')?.contains(document.activeElement)) view.focus();
     }, [view]);
+    const canDraw = Boolean(noteId && loaded && !note?.deletedAt);
+    const insertRequested = canDraw && paneActive && insertDrawingNoteId === noteId;
+    const openDrawing = useCallback((line: number, source: string) => {
+        if (noteId && canDraw) setDrawingTarget({ noteId, line, source });
+    }, [noteId, canDraw]);
+    const requestDrawing = () => {
+        if (canDraw && noteId) useUi.setState({ insertDrawingNoteId: noteId });
+    };
+    useEffect(() => {
+        if (!noteId || !canDraw || !view || drawing?.noteId === noteId) return;
+        const edit = drawingTarget?.noteId === noteId ? drawingTarget : null;
+        const insert = insertRequested && useUi.getState().insertDrawingNoteId === noteId;
+        if (!edit && !insert) return;
+        if (!editorHasCurrentContent(view, noteId)) return;
+        if (edit) {
+            setDrawingTarget(null);
+            const block = findDrawingBlock(view.state.doc, edit.line, edit.source);
+            if (block) setDrawing({ noteId, block });
+            else toast({ title: t('drawing.changed'), tone: 'warning' });
+        } else if (insert) {
+            useUi.setState({ insertDrawingNoteId: null });
+            const result = insertDrawingBlock(view, !showEditor);
+            if (result) setDrawing({ noteId, ...result });
+            else toast({ title: t('drawing.cannot_insert'), tone: 'warning' });
+        }
+    }, [noteId, canDraw, view, drawing, drawingTarget, insertRequested, showEditor, content, toast]);
+    const saveDrawing = (source: string): MessageKey | null => {
+        if (!view || !drawing || drawing.noteId !== noteId || !editorHasCurrentContent(view, drawing.noteId)) return 'drawing.changed';
+        const result = replaceDrawingBlock(view, drawing.block, source);
+        if (result) return result === 'changed' ? 'drawing.changed' : 'drawing.note_too_large';
+        setDrawing(null);
+        return null;
+    };
+    const closeDrawing = () => {
+        if (view && drawing?.inserted && drawing.noteId === noteId && editorHasCurrentContent(view, drawing.noteId)) {
+            cancelDrawingInsertion(view, drawing.block, drawing.inserted);
+        }
+        setDrawing(null);
+    };
     const invalidateSyncAnchors = useSyncScroll(view, previewScrollerRef, settings.preview.syncScroll && showSplit);
     const jumpToHeading = useCallback((heading: Heading) => {
         if (view && showEditor) {
@@ -493,17 +551,17 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
         </div>
       </header>
 
-      {settings.editor.showToolbar && showEditor && (<EditorToolbar runCommand={runEditorCommand} mobile={isMobile} onPickImage={() => fileInputRef.current?.click()}/>)}
+      {settings.editor.showToolbar && showEditor && (<EditorToolbar runCommand={runEditorCommand} mobile={isMobile} onPickImage={() => fileInputRef.current?.click()} onInsertDrawing={canDraw ? requestDrawing : undefined}/>)}
 
       <div ref={containerRef} className={cn("flex min-h-0 flex-1", isMobile && "flex-col")} data-editor-layout={layout}>
         <div hidden={!showEditor} inert={!showEditor} className="min-h-0 min-w-0" style={{ width: showSplit && !isMobile ? editorWidth : outlineVisible ? `calc(100% - ${OUTLINE_WIDTH}px)` : '100%', flex: isMobile ? 1 : undefined }}>
-            <DeferredCodeEditor key={note.id} visible={showEditor} value={content} noteTitle={note.title} live={showEditor && layout === 'live' && livePreviewEnabled} onHeadings={setHeadings} onChange={onChange} settings={settings.editor} sources={sources} handlers={handlers} onReady={onEditorReady}/>
+            <DeferredCodeEditor key={note.id} visible={showEditor || insertRequested || drawingTarget?.noteId === note.id} value={content} noteTitle={note.title} live={showEditor && layout === 'live' && livePreviewEnabled} onHeadings={setHeadings} onChange={onChange} settings={settings.editor} sources={sources} handlers={handlers} onReady={onEditorReady} onEditDrawing={canDraw ? openDrawing : undefined}/>
           </div>
 
         {showSplit && !isMobile && (<SplitResizer label={t("workspace.resize_editor_and_preview_panes")} containerRef={containerRef} ratio={effectiveSplitRatio} onChange={(splitRatio) => setLayout({ splitRatio })} onReset={() => setLayout({ splitRatio: null })}/>)}
 
         {showPreview && (<div className={cn('flex min-h-0 min-w-0 overflow-hidden border-l border-[var(--border-subtle)] bg-[var(--bg-editor)]', isMobile && layout === 'split' && 'flex-1 border-l-0 border-t', layout === 'preview' && 'flex-1 border-l-0')} style={{ width: layout === 'split' && !isMobile ? previewWidth : '100%' }}>
-            <Preview key={note.id} content={content} noteId={note.id} noteTitle={note.title} onHeadings={setHeadings} scrollerRef={previewScrollerRef} onRendered={invalidateSyncAnchors} onInitialRender={(scroller) => restoreReading(scroller, readingKey)} onScroll={(scroller) => saveReadingPosition(scroller, readingKey)} className="min-w-0 flex-1"/>
+            <Preview key={note.id} content={content} noteId={note.id} noteTitle={note.title} onEditDrawing={canDraw ? openDrawing : undefined} onHeadings={setHeadings} scrollerRef={previewScrollerRef} onRendered={invalidateSyncAnchors} onInitialRender={(scroller) => restoreReading(scroller, readingKey)} onScroll={(scroller) => saveReadingPosition(scroller, readingKey)} className="min-w-0 flex-1"/>
             {outlineVisible && (<Outline headings={headings} onSelect={jumpToHeading} scrollerRef={previewScrollerRef}/>)}
           </div>)}
         {!showPreview && outlineVisible && <Outline headings={headings} onSelect={jumpToHeading}/>}
@@ -537,6 +595,10 @@ export function Workspace({ onMobileBack, pane = 'active', grouped = false, }: {
         <span className="flex-1"/>
         <span className={cn('hidden', grouped ? '2xl:inline' : 'lg:inline')}>{t("common.created")}{fullTime(note.createdAt)}</span>
       </footer>
+
+      {drawing?.noteId === note.id && <Suspense fallback={null}>
+        <DrawingDialog key={note.id} source={drawing.block.source} name={note.title || t('drawing.title')} userId={userId} onSave={saveDrawing} onClose={closeDrawing}/>
+      </Suspense>}
 
       <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={async (event) => {
             const files = [...(event.target.files ?? [])];

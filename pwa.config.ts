@@ -15,6 +15,7 @@ const CORE_PUBLIC_ASSETS = [
 ] as const
 
 const OPTIONAL_PUBLIC_ASSETS = [
+  'excalidraw-notices.txt',
   'inkstone-markdown-demo.svg',
 ] as const
 
@@ -53,38 +54,41 @@ export function inkstonePwa(): Plugin {
     name: 'inkstone:pwa',
     apply: 'build',
     applyToEnvironment: (environment) => environment.name === 'client',
-    generateBundle(_options, bundle) {
-      const bundleFiles = Object.values(bundle)
-        .map((entry) => entry.fileName)
-        .filter((fileName) => !fileName.endsWith('.map'))
-      const allFiles = [...new Set([
-        'index.html',
-        ...bundleFiles,
-        ...PUBLIC_ASSETS,
-      ])].sort()
-      const coreFiles = collectCoreFiles(bundle as BuildBundle)
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const bundleFiles = Object.values(bundle)
+          .map((entry) => entry.fileName)
+          .filter((fileName) => !fileName.endsWith('.map'))
+        const allFiles = [...new Set([
+          'index.html',
+          ...bundleFiles,
+          ...PUBLIC_ASSETS,
+        ])].sort()
+        const coreFiles = collectCoreFiles(bundle as BuildBundle)
 
-      const hash = createHash('sha256')
-      for (const entry of Object.values(bundle).sort((left, right) =>
-        left.fileName.localeCompare(right.fileName))) {
-        hash.update(entry.fileName)
-        hash.update(entry.type === 'chunk' ? entry.code : entry.source)
-      }
-      for (const fileName of PUBLIC_ASSETS) {
-        hash.update(fileName)
-        hash.update(readFileSync(rootFile(`./public/${fileName}`)))
-      }
-      const buildId = hash.digest('hex').slice(0, 16)
+        const hash = createHash('sha256').update(serviceWorkerSource('', [], []))
+        for (const entry of Object.values(bundle).sort((left, right) =>
+          left.fileName.localeCompare(right.fileName))) {
+          hash.update(entry.fileName)
+          hash.update(entry.type === 'chunk' ? entry.code : entry.source)
+        }
+        for (const fileName of PUBLIC_ASSETS) {
+          hash.update(fileName)
+          hash.update(readFileSync(rootFile(`./public/${fileName}`)))
+        }
+        const buildId = hash.digest('hex').slice(0, 16)
 
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: serviceWorkerSource(
-          buildId,
-          coreFiles.map((fileName) => `/${fileName}`),
-          allFiles.map((fileName) => `/${fileName}`),
-        ),
-      })
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: serviceWorkerSource(
+            buildId,
+            coreFiles.map((fileName) => `/${fileName}`),
+            allFiles.map((fileName) => `/${fileName}`),
+          ),
+        })
+      },
     },
   }
 }
@@ -133,6 +137,7 @@ function serviceWorkerSource(buildId: string, coreUrls: string[], allUrls: strin
 	const ASSET_CACHE = 'inkstone-assets-v1'
 	const CORE_URLS = ${JSON.stringify(coreUrls)}
 	const ALL_OFFLINE_URLS = ${JSON.stringify(allUrls)}
+	const OFFLINE_URL_SET = new Set(ALL_OFFLINE_URLS)
 	const OPTIONAL_URLS = ALL_OFFLINE_URLS.filter((url) => !CORE_URLS.includes(url))
 	const OPTIONAL_URL_SET = new Set(OPTIONAL_URLS)
 	const CACHE_META_URL = '/.inkstone-cache-meta'
@@ -198,7 +203,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request, { ignoreSearch: true })
+    const cached = await caches.match(request, { ignoreSearch: true, ignoreVary: OFFLINE_URL_SET.has(url.pathname) })
     if (cached) return cached
     const response = await fetch(request)
     if (response.ok && OPTIONAL_URL_SET.has(url.pathname)) {
@@ -212,10 +217,11 @@ self.addEventListener('fetch', (event) => {
 async function cacheCoreResources() {
   const shell = await caches.open(SHELL_CACHE)
   await forEachConcurrent(CORE_URLS, 4, async (url) => {
-    if (await shell.match(url)) return
+    const cached = await shell.match(url)
+    if (cached && !cached.redirected) return
     let response = null
     if (isImmutableAsset(url)) response = await caches.match(url, { ignoreSearch: true })
-    if (!response) response = await fetchRequired(url)
+    if (!response) response = await fetchRequired(url === '/index.html' ? '/' : url)
     await shell.put(url, response.clone())
   })
   await shell.put(CACHE_META_URL, new Response(String(Date.now())))

@@ -3,7 +3,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } fr
 import { syntaxTree } from '@codemirror/language';
 import { searchPanelOpen } from '@codemirror/search';
 import { parseWikiTarget, renderMarkdownBlocks, type Heading, type MarkdownBlock } from '../lib/markdown/renderer';
-import { enhancePreview, renderPendingMermaid, toggleCodeBlockCollapse } from '../lib/markdown/enhance';
+import { enhancePreview, getDrawingEditTarget, renderPendingDrawings, renderPendingMermaid, toggleCodeBlockCollapse } from '../lib/markdown/enhance';
 import { resolveNoteEmbeds } from '../lib/markdown/embeds';
 import { useSession } from '../store/session';
 import { t } from '../lib/i18n';
@@ -16,7 +16,7 @@ const focusChanged = StateEffect.define<boolean>();
 const refresh = StateEffect.define<boolean>();
 
 class RenderedBlock extends WidgetType {
-    constructor(readonly block: MarkdownBlock, readonly source: string, readonly revision: number, readonly title: string) { super(); }
+    constructor(readonly block: MarkdownBlock, readonly source: string, readonly revision: number, readonly title: string, readonly onEditDrawing?: (line: number, source: string) => void) { super(); }
     eq(other: RenderedBlock) {
         return this.block.html === other.block.html && this.block.startLine === other.block.startLine
             && this.block.endLine === other.block.endLine && this.revision === other.revision && this.title === other.title
@@ -37,13 +37,24 @@ class RenderedBlock extends WidgetType {
         const prepare = async () => {
             await resolveNoteEmbeds(host, { currentContent: this.source, currentTitle: this.title, isCurrent: () => alive });
             if (!alive) return;
-            await enhancePreview(host, { math: settings.math, mermaid: settings.mermaid, dark, codeBlockCollapseLines: 0 });
-            if (alive && settings.mermaid) await renderPendingMermaid(host, dark, { isCurrent: () => alive });
+            await enhancePreview(host, { math: settings.math, mermaid: settings.mermaid, dark, codeBlockCollapseLines: 0, editableDrawings: Boolean(this.onEditDrawing) });
+            if (!alive) return;
+            await Promise.all([
+                renderPendingDrawings(host, dark, { isCurrent: () => alive }),
+                settings.mermaid ? renderPendingMermaid(host, dark, { isCurrent: () => alive }) : undefined,
+            ]);
             if (alive) view.requestMeasure();
         };
         void prepare().catch(() => { if (alive) view.requestMeasure(); });
         host.addEventListener('click', (event) => {
             const target = event.target as HTMLElement;
+            const drawing = getDrawingEditTarget(target, host);
+            if (drawing && this.onEditDrawing) {
+                event.preventDefault();
+                this.onEditDrawing(drawing.line, drawing.source);
+                return;
+            }
+            if (target.closest('.excalidraw-block')) return;
             const checkbox = target.closest<HTMLInputElement>('input[data-task-line]');
             if (checkbox) {
                 if (checkbox.disabled || checkbox.closest('.note-embed-body')) return;
@@ -82,7 +93,6 @@ class RenderedBlock extends WidgetType {
             }
             if ((event.metaKey || event.ctrlKey) && target.closest('a[href]')) return;
             event.preventDefault();
-            // Preserve the source line under the pointer, including rows inside tables/lists.
             const mapped = target.closest<HTMLElement>('[data-line]');
             const n = Math.max(this.block.startLine + 1, Math.min(this.block.endLine, Number(mapped?.dataset.line ?? this.block.startLine) + 1));
             const line = view.state.doc.line(Math.min(n, view.state.doc.lines));
@@ -111,7 +121,7 @@ interface LiveState {
     revision: number;
 }
 
-function decorate(state: EditorState, live: LiveState, title: string): DecorationSet {
+function decorate(state: EditorState, live: LiveState, title: string, onEditDrawing?: (line: number, source: string) => void): DecorationSet {
     if (searchPanelOpen(state)) return Decoration.none;
     const ranges: Range<Decoration>[] = [];
     const source = state.doc.toString();
@@ -122,18 +132,17 @@ function decorate(state: EditorState, live: LiveState, title: string): Decoratio
         const active = state.selection.ranges.some((range) =>
             (live.focused || !range.empty) && range.from <= to && range.to >= from);
         if (active || from === to) continue;
-        ranges.push(Decoration.replace({ block: true, widget: new RenderedBlock(block, source, live.revision, title) }).range(from, to));
+        ranges.push(Decoration.replace({ block: true, widget: new RenderedBlock(block, source, live.revision, title, onEditDrawing) }).range(from, to));
     }
     return Decoration.set(ranges, true);
 }
 
-/** Decorations change presentation only; all editing, undo, search and saving use Markdown. */
-export function livePreview(onHeadings: (headings: Heading[]) => void, getTitle: () => string = () => ''): Extension {
+export function livePreview(onHeadings: (headings: Heading[]) => void, getTitle: () => string = () => '', onEditDrawing?: (line: number, source: string) => void): Extension {
     const field = StateField.define<LiveState>({
         create(state) {
             const result = renderMarkdownBlocks(state.doc.toString());
             const value: LiveState = { ...result, decorations: Decoration.none, focused: false, revision: 0 };
-            value.decorations = decorate(state, value, getTitle());
+            value.decorations = decorate(state, value, getTitle(), onEditDrawing);
             return value;
         },
         update(value, tr) {
@@ -141,8 +150,6 @@ export function livePreview(onHeadings: (headings: Heading[]) => void, getTitle:
             const refreshed = tr.effects.find((effect) => effect.is(refresh));
             const searchChanged = searchPanelOpen(tr.startState) !== searchPanelOpen(tr.state);
             if (!tr.docChanged && !tr.selection && !focused && !refreshed && !searchChanged) return value;
-            // Keep typing synchronous and cheap. Reparse after a short idle window; never
-            // display stale HTML for a block whose source was touched in the meantime.
             const mapped = tr.docChanged ? value.blocks.flatMap((block) => {
                 const from = tr.startState.doc.line(block.startLine + 1).from;
                 const to = tr.startState.doc.line(Math.min(block.endLine, tr.startState.doc.lines)).to;
@@ -150,12 +157,12 @@ export function livePreview(onHeadings: (headings: Heading[]) => void, getTitle:
                 const startLine = tr.state.doc.lineAt(tr.changes.mapPos(from, 1)).number - 1;
                 const delta = startLine - block.startLine;
                 return [{ ...block, startLine,
-                    html: delta ? block.html.replace(/(data-(?:task-)?line=")(\d+)(")/g, (_, before, line, after) => `${before}${Number(line) + delta}${after}`) : block.html,
+                    html: delta ? block.html.replace(/(data-(?:task-|excalidraw-)?line=")(\d+)(")/g, (_, before, line, after) => `${before}${Number(line) + delta}${after}`) : block.html,
                     endLine: tr.state.doc.lineAt(tr.changes.mapPos(to, -1)).number }];
             }) : value.blocks;
             const next = { ...value, blocks: mapped, ...(refreshed ? renderMarkdownBlocks(tr.state.doc.toString()) : {}),
                 focused: focused ? focused.value : value.focused, revision: value.revision + (refreshed?.value ? 1 : 0) };
-            next.decorations = decorate(tr.state, next, getTitle());
+            next.decorations = decorate(tr.state, next, getTitle(), onEditDrawing);
             return next;
         },
         provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),

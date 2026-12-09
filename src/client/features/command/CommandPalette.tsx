@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Clock, Columns2, Download, Eye, FileText, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
+import { Archive, Clock, Columns2, Download, Eye, FileText, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, PencilRuler, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit } from '@shared/types';
 import { truncateText } from '@shared/text-utils';
 import { cn } from '../../lib/cn';
@@ -107,6 +107,17 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 group: t("command.commands"),
                 run: () => void createFolder(),
             },
+            ...(activeNote && !activeNote.deletedAt ? [{
+                id: 'cmd-insert-drawing',
+                kind: 'command' as const,
+                label: t('drawing.insert'),
+                icon: <PencilRuler size={14}/>,
+                group: t('common.current_note'),
+                run: () => {
+                    const { mobilePane } = useUi.getState();
+                    useUi.setState({ insertDrawingNoteId: activeNote.id, ...(mobilePane === 'preview' ? {} : { mobilePane: 'editor' }) });
+                },
+            }] : []),
             ...(activeNote
                 ? [
                     {

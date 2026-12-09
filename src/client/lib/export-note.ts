@@ -1,4 +1,5 @@
 import { renderMarkdown } from './markdown/renderer'
+import { renderPendingDrawings } from './markdown/drawings'
 
 const KATEX_CSS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.css'
 
@@ -71,7 +72,7 @@ async function waitForPrintReady(iframe: HTMLIFrameElement): Promise<void> {
 async function inlinePrivateImages(html: string): Promise<string> {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const images = [...doc.querySelectorAll<HTMLImageElement>('img[src^="/api/files/"]')]
-  await Promise.all(images.map(async (image) => {
+  await Promise.all([renderPendingDrawings(doc.body, false), ...images.map(async (image) => {
     try {
       const response = await fetch(image.getAttribute('src')!, { credentials: 'same-origin' })
       if (!response.ok)
@@ -82,7 +83,11 @@ async function inlinePrivateImages(html: string): Promise<string> {
     }
     catch {
     }
-  }))
+  })])
+  for (const block of doc.querySelectorAll('[data-excalidraw]')) {
+    block.removeAttribute('data-excalidraw')
+    block.removeAttribute('data-excalidraw-line')
+  }
   return doc.body.innerHTML
 }
 

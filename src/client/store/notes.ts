@@ -417,7 +417,6 @@ export const useNotes = create<NotesState>((set, get) => ({
             delete noteLoadErrors[id];
             return { noteLoadErrors };
         });
-        // Keep the current document for fast reads; only slow reads need a loading page.
         let selected = false;
         let navigationChanged = false;
         const paneNoteId = (ui: ReturnType<typeof useUi.getState>) => targetPane === 'secondary'
@@ -2458,7 +2457,6 @@ function reconcileNotes(current: Record<string, NoteSummary>, incoming: NoteSumm
     return next;
 }
 function reconcileRemoteSummary(current: NoteSummary | undefined, incoming: NoteSummary): NoteSummary {
-    // Loaded content keeps its revision until the full note arrives.
     if (current && incoming.rev > current.rev && !dirty.has(incoming.id) &&
         hasOwnContent(useNotes.getState().contents, incoming.id))
         return applyPendingNoteMutations(incoming.id, current);

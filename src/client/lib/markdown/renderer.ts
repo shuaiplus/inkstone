@@ -32,6 +32,8 @@ interface RenderEnvironment {
     frontMatter: Record<string, unknown>;
     frontMatterErrors: string[];
     taskNonce: string;
+    drawingNonce: string;
+    sourceLines: string[];
     tabSequence: number;
     exampleSequence: number;
     docId: string;
@@ -467,6 +469,7 @@ md.renderer.rules.fence = (tokens, index, _options, rendererEnv) => {
         const exampleId = ++parentEnv.exampleSequence;
         const childEnv = emptyEnvironment();
         childEnv.taskNonce = parentEnv.taskNonce;
+        childEnv.drawingNonce = parentEnv.drawingNonce;
         childEnv.tabSequence = parentEnv.tabSequence;
         childEnv.exampleSequence = parentEnv.exampleSequence;
         childEnv.docId = `${parentEnv.docId}-example-${exampleId}`;
@@ -494,6 +497,12 @@ md.renderer.rules.fence = (tokens, index, _options, rendererEnv) => {
             `</div>`,
             `</section>`,
         ].join('');
+    }
+    if (info.language === 'excalidraw') {
+        const env = renderEnv(rendererEnv);
+        const editableLine = matchesStandaloneDrawing(token, env.sourceLines) ? token.map![0] : undefined;
+        const edit = editableLine === undefined ? '' : ` data-excalidraw-line="${editableLine}"`;
+        return `<section class="excalidraw-block"${line} data-excalidraw-placeholder="${env.drawingNonce}" data-excalidraw="${escapeAttr(encodeDataValue(token.content))}"${edit} aria-label="${escapeAttr(t('markdown.excalidraw_drawing'))}"><div class="excalidraw-output" aria-busy="true">${escapeHtml(t('markdown.excalidraw_loading'))}</div></section>\n`;
     }
     if (info.language === 'mermaid') {
         renderEnv(rendererEnv).hasMermaid = true;
@@ -636,9 +645,8 @@ export interface MarkdownBlock {
     html: string;
 }
 
-/** Parse once with the full document environment so reference links retain their targets. */
 export function renderMarkdownBlocks(source: string): { blocks: MarkdownBlock[]; headings: Heading[] } {
-    const env = emptyEnvironment();
+    const env = emptyEnvironment(source);
     const tokens = md.parse(stripObsidianComments(source), env);
     const blocks: MarkdownBlock[] = [];
     for (let i = 0; i < tokens.length; i++) {
@@ -650,7 +658,7 @@ export function renderMarkdownBlocks(source: string): { blocks: MarkdownBlock[];
             while (end < tokens.length && depth > 0) depth += tokens[end++]!.nesting;
         }
         const raw = md.renderer.render(tokens.slice(i, end), md.options, env);
-        const html = materializeTrustedTasks(DOMPurify.sanitize(raw, PURIFY_CONFIG), env.taskNonce);
+        const html = materializeTrustedMarkdown(DOMPurify.sanitize(raw, PURIFY_CONFIG), env);
         if (html.trim()) blocks.push({ startLine: token.map[0], endLine: token.map[1], html });
         i = end - 1;
     }
@@ -658,10 +666,10 @@ export function renderMarkdownBlocks(source: string): { blocks: MarkdownBlock[];
 }
 
 export function renderMarkdown(source: string): RenderResult {
-    const env = emptyEnvironment();
+    const env = emptyEnvironment(source);
     const raw = md.render(stripObsidianComments(source), env);
     const sanitized = DOMPurify.sanitize(raw, PURIFY_CONFIG);
-    const html = materializeTrustedTasks(sanitized, env.taskNonce);
+    const html = materializeTrustedMarkdown(sanitized, env);
     return {
         html,
         headings: env.headings,
@@ -801,7 +809,22 @@ export function parseFenceInfo(source: string): FenceInfo {
         highlightedLines: [...highlighted].sort((a, b) => a - b),
     };
 }
-function emptyEnvironment(): RenderEnvironment {
+function matchesStandaloneDrawing(token: Token, lines: string[]): boolean {
+    if (!token.map)
+        return false;
+    const [start, end] = token.map;
+    const opening = /^( {0,3})(`{3,}|~{3,})([ \t]*excalidraw[ \t]*)$/i.exec(lines[start] ?? '');
+    const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(lines[end - 1] ?? '')?.[1];
+    const marker = opening?.[2];
+    if (!opening || marker !== token.markup || opening[3] !== token.info || end <= start + 1 ||
+        !closing || closing[0] !== marker[0] || closing.length < marker.length)
+        return false;
+    const indent = opening[1]!.length;
+    const body = lines.slice(start + 1, end - 1)
+        .map((line) => line.slice(Math.min(indent, /^ */.exec(line)![0].length)) + '\n').join('');
+    return body === token.content;
+}
+function emptyEnvironment(source = ''): RenderEnvironment {
     const nonce = createNonce();
     return {
         headings: [],
@@ -811,6 +834,8 @@ function emptyEnvironment(): RenderEnvironment {
         frontMatter: {},
         frontMatterErrors: [],
         taskNonce: nonce,
+        drawingNonce: nonce,
+        sourceLines: source.split(/\r\n|\r|\n/),
         tabSequence: 0,
         exampleSequence: 0,
         docId: `ink-${nonce}`,
@@ -830,11 +855,19 @@ function createNonce(): string {
     }
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
-function materializeTrustedTasks(html: string, nonce: string): string {
+function materializeTrustedMarkdown(html: string, env: RenderEnvironment): string {
     const template = document.createElement('template');
     template.innerHTML = html;
+    for (const node of template.content.querySelectorAll<HTMLElement>('[data-excalidraw], [data-excalidraw-placeholder], [data-excalidraw-line], [data-excalidraw-edit]')) {
+        if (node.dataset.excalidrawPlaceholder !== env.drawingNonce) {
+            node.removeAttribute('data-excalidraw');
+            node.removeAttribute('data-excalidraw-line');
+        }
+        node.removeAttribute('data-excalidraw-placeholder');
+        node.removeAttribute('data-excalidraw-edit');
+    }
     template.content.querySelectorAll<HTMLElement>('[data-task-placeholder]').forEach((placeholder) => {
-        if (placeholder.dataset.taskPlaceholder !== nonce)
+        if (placeholder.dataset.taskPlaceholder !== env.taskNonce)
             return;
         const line = placeholder.dataset.taskLine;
         if (!line || !/^\d+$/.test(line))

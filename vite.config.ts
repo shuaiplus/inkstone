@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Plugin, UserConfigFnPromise } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -8,15 +10,66 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const ephemeralDevState = process.env.INKSTONE_EPHEMERAL_DEV === '1'
 
 const normalizeModuleId = (id: string) => id.replace(/\\/g, '/')
+const base = '/'
+
+const excalidraw = '@excalidraw/excalidraw'
+const excalidrawFontRoot = r(`./node_modules/${excalidraw}/dist/prod/fonts`)
+const excalidrawCdn = /`https:\/\/esm\.sh\/\$\{[^\r\n]*?\/dist\/prod\/`/
+
+const excalidrawFonts = (base: string): Plugin => {
+  const fonts = new Map<string, Buffer>()
+  const hash = createHash('sha256')
+  for (const family of readdirSync(excalidrawFontRoot).sort()) {
+    if (family === 'Assistant') continue
+    for (const font of readdirSync(`${excalidrawFontRoot}/${family}`).sort()) {
+      if (!font.endsWith('.woff2')) continue
+      const fileName = `fonts/${family}/${font}`
+      const source = readFileSync(`${excalidrawFontRoot}/${family}/${font}`)
+      fonts.set(fileName, source)
+      hash.update(fileName).update(source)
+    }
+  }
+  const directory = `assets/excalidraw-${hash.digest('hex').slice(0, 16)}/`
+  const prefix = `${base}${directory}`
+
+  return {
+    name: 'inkstone:excalidraw-fonts',
+    enforce: 'pre',
+    applyToEnvironment: (environment) => environment.name === 'client',
+    config: () => ({ define: { __INKSTONE_EXCALIDRAW_ASSET_PATH__: JSON.stringify(prefix) } }),
+    buildStart() {
+      if (this.environment.config.command !== 'build') return
+      for (const [fileName, source] of fonts) {
+        this.emitFile({ type: 'asset', fileName: `${directory}${fileName}`, source })
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const pathname = request.url?.split('?', 1)[0]
+        if (!pathname?.startsWith(prefix)) return next()
+        const font = fonts.get(pathname.slice(prefix.length))
+        if (!font) return next()
+        response.setHeader('Content-Type', 'font/woff2')
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        response.end(font)
+      })
+    },
+    transform(code, id) {
+      if (!normalizeModuleId(id).includes(`/node_modules/${excalidraw}/dist/`)) return null
+      if (!excalidrawCdn.test(code)) return null
+      return code.replace(excalidrawCdn, () => `new URL(${JSON.stringify(prefix)}, window.location.origin).href`)
+    },
+  }
+}
 
 
 const preservesOnDemandBoundary = (id: string) => {
   const path = normalizeModuleId(id)
-  // Keep optional preview renderers and their language modules behind dynamic-import boundaries.
   return (
     /\/node_modules\/(?:mermaid|@mermaid-js\/[^/]+|cytoscape|cytoscape-cose-bilkent|elkjs|dagre-d3-es|d3-[^/]+)\//.test(
       path,
     ) ||
+    path.includes(`/node_modules/${excalidraw}/`) ||
     /\/node_modules\/@lezer\/(?!common\/|highlight\/|lr\/|markdown\/)/.test(path) ||
     /\/node_modules\/prismjs\/components\/prism-(?!core(?:\.js)?$)/.test(path)
   )
@@ -64,8 +117,10 @@ const getVendorChunkName = (id: string) => {
 }
 
 const config: UserConfigFnPromise = async ({ mode, command }) => ({
+  base,
   plugins: [
     react(),
+    excalidrawFonts(base),
     katexWoff2Only(),
     tailwindcss(),
     inkstonePwa(),
@@ -81,6 +136,22 @@ const config: UserConfigFnPromise = async ({ mode, command }) => ({
           }),
         ]),
   ],
+
+  optimizeDeps: {
+    exclude: [excalidraw],
+    include: [
+      '@braintree/sanitize-url',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-tabs',
+      'es6-promise-pool',
+      'fuzzy',
+      'lodash.debounce',
+      'lodash.throttle',
+      'png-chunk-text',
+      'png-chunks-encode',
+      'png-chunks-extract',
+    ].map((dependency) => `${excalidraw} > ${dependency}`),
+  },
 
   resolve: {
     alias: [

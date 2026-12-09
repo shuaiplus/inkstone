@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import { normalizeRepeatedOAuthResource } from '../src/worker/lib/oauth-request'
 import { FORM_BODY_LIMITS } from '../src/worker/lib/request'
