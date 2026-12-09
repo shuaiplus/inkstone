@@ -154,7 +154,7 @@ export default function DrawingDialog({ source, name, userId, onSave, onClose, o
       <div className="relative min-h-0 min-w-0 flex-1">
         {Excalidraw && MainMenu && initialData ? (
           <ErrorBoundary fallback={<p role="alert" className="p-4">{t('drawing.editor_unavailable')}</p>} onError={() => setReady(false)}>
-            <Excalidraw initialData={initialData} name={name} theme={theme} langCode={locale === 'zh-CN' ? 'zh-CN' : 'en'}
+            <Excalidraw initialData={initialData} name={name} theme={theme} langCode={locale === 'en-US' ? 'en' : locale}
               autoFocus handleKeyboardGlobally={false} validateEmbeddable={false} aiEnabled={false}
               UIOptions={{ canvasActions: { toggleTheme: false } }}
               onChange={(elements, appState, files) => {

@@ -1385,4 +1385,5 @@ console.log(\`Hello, \${name}!\`)
 
 按 \`Ctrl + ,\` 可以修改界面语言、主题、排版、编辑器、同步和备份。读到这里，你已经知道使用 Inkstone 所需的一切；可以保留这篇速查，也可以放心删除它，开始写自己的内容。 #入门
 `,
+    "settings.vietnamese": "Tiếng Việt",
 } as const satisfies Record<MessageKey, string>;

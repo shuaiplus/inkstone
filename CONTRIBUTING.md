@@ -7,7 +7,7 @@ Thank you for helping improve Inkstone.
 - Search existing issues and pull requests to avoid duplicate work.
 - Keep changes focused. Separate unrelated refactors from bug fixes or features.
 - Preserve Markdown source compatibility, import and backup compatibility, strict HTML sanitization, offline writes, and mobile behavior.
-- User-facing text must use an English message ID from both locale resources. Do not use Chinese text or full sentences as translation keys.
+- User-facing text must use an English message ID present in every locale resource. Do not use Chinese text or full sentences as translation keys.
 - Literal Chinese text in source files is allowed only in `src/shared/locales/zh-CN.ts`. Tests for Chinese behavior must use locale values or Unicode escapes.
 - Code comments are reserved for necessary file-level architecture notes and must be written in English.
 

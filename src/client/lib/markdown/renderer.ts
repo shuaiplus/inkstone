@@ -1198,7 +1198,7 @@ function localizeFrontMatterError(error: string): string {
         return t("markdown.front_matter_exceeds_the_64_kib_safety_limit");
     if (error === 'Front Matter root must be a YAML mapping')
         return t("markdown.the_front_matter_root_must_be_a_yaml_mapping");
-    return getLocale() === 'zh-CN' ? t("markdown.invalid_yaml_check_indentation_quotes_and_duplicate_keys") : error;
+    return getLocale() === 'en-US' ? error : t("markdown.invalid_yaml_check_indentation_quotes_and_duplicate_keys");
 }
 function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, Number.isFinite(value) ? Math.trunc(value) : min));

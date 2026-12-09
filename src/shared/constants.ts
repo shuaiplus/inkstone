@@ -1,4 +1,5 @@
 import type { AccentName, UserSettings, ViewKind } from './types'
+import { APP_LOCALES } from './locale'
 import { version as packageVersion } from '../../package.json'
 
 export const APP_VERSION = packageVersion
@@ -109,7 +110,6 @@ export const BACKUP_INTERVALS: Record<string, number> = {
 }
 
 const THEMES = ['light', 'dark', 'system'] as const
-const LANGUAGES = ['zh-CN', 'en-US'] as const
 const ACCENT_NAMES = ACCENTS.map((accent) => accent.name)
 const BACKGROUND_NAMES = ['paper', 'white'] as const
 const DENSITIES = ['comfortable', 'compact'] as const
@@ -132,7 +132,7 @@ export function mergeSettings(partial: unknown): UserSettings {
   base.appearance.theme = enumValue(appearance.theme, THEMES, base.appearance.theme)
   base.appearance.language = enumValue(
     appearance.language,
-    LANGUAGES,
+    APP_LOCALES,
     base.appearance.language,
   )
   base.appearance.accent = enumValue(appearance.accent, ACCENT_NAMES, base.appearance.accent)

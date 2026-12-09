@@ -1,6 +1,7 @@
 /** Provides typed runtime localization with on-demand locale loading. */
 import { useSyncExternalStore } from 'react';
 import type { AppLocale } from '@shared/types';
+import { isAppLocale, resolveAppLocale } from '@shared/locale';
 import type { MessageKey } from '@shared/locales/en-US';
 import { LOCALE_STORAGE_KEY } from './runtime';
 type Params = Record<string, string | number | boolean | null | undefined>;
@@ -9,6 +10,7 @@ const listeners = new Set<() => void>();
 const messages: Record<AppLocale, Record<string, string>> = {
     'en-US': {},
     'zh-CN': {},
+    'vi-VN': {},
 };
 let enMessagesCache: Record<string, string> | null = null;
 const apiCodeMessages: Record<string, MessageKey> = {
@@ -39,10 +41,12 @@ const apiCodeMessages: Record<string, MessageKey> = {
 };
 let englishMessageKeys = new Map<string, MessageKey>();
 let locale: AppLocale = detectInitialLocale();
+let requestedLocale = locale;
 let initPromise: Promise<void> | null = null;
 const localeLoaders: Record<AppLocale, () => Promise<Record<string, string>>> = {
     'en-US': () => import('@shared/locales/en-US').then((m) => m.EN_US_MESSAGES as unknown as Record<string, string>),
-    'zh-CN': () => import('@shared/locales/zh-CN').then((m) => m.ZH_CN_MESSAGES as unknown as Record<string, string>),
+    'zh-CN': () => import('@shared/locales/zh-CN').then((m) => m.ZH_CN_MESSAGES),
+    'vi-VN': () => import('@shared/locales/vi-VN').then((m) => m.VI_VN_MESSAGES),
 };
 const loadedLocales = new Set<AppLocale>();
 async function ensureLocaleLoaded(target: AppLocale): Promise<void> {
@@ -60,8 +64,6 @@ export async function initI18n(): Promise<void> {
     initPromise = (async () => {
         await ensureLocaleLoaded('en-US');
         if (locale !== 'en-US') await ensureLocaleLoaded(locale);
-        const other: AppLocale = locale === 'en-US' ? 'zh-CN' : 'en-US';
-        if (!loadedLocales.has(other)) void ensureLocaleLoaded(other);
         applyLocaleToDom();
     })();
     return initPromise;
@@ -117,28 +119,23 @@ export function getLocale(): AppLocale {
     return locale;
 }
 export function setLocale(next: AppLocale, persist = true): void {
-    if (next !== 'zh-CN' && next !== 'en-US')
-        return;
-    locale = next;
+    void setLocaleAsync(next, persist).catch((error) => console.warn('[inkstone] Could not load locale', error));
+}
+export async function setLocaleAsync(next: AppLocale, persist = true): Promise<void> {
+    if (!isAppLocale(next)) return;
+    requestedLocale = next;
+    if (!loadedLocales.has(next)) await ensureLocaleLoaded(next);
+    if (requestedLocale !== next) return;
     if (persist) {
         try {
             localStorage.setItem(STORAGE_KEY, next);
         }
         catch { }
     }
-    if (loadedLocales.has(next)) {
-        applyLocaleToDom();
-        listeners.forEach((listener) => listener());
-        return;
-    }
-    void ensureLocaleLoaded(next).then(() => {
-        applyLocaleToDom();
-        listeners.forEach((listener) => listener());
-    });
-}
-export async function setLocaleAsync(next: AppLocale, persist = true): Promise<void> {
-    setLocale(next, persist);
-    if (!loadedLocales.has(next)) await ensureLocaleLoaded(next);
+    if (locale === next) return;
+    locale = next;
+    applyLocaleToDom();
+    listeners.forEach((listener) => listener());
 }
 export function subscribeLocale(listener: () => void): () => void {
     listeners.add(listener);
@@ -153,11 +150,10 @@ export function localeTag(): string {
 function detectInitialLocale(): AppLocale {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved === 'zh-CN' || saved === 'en-US')
-            return saved;
+        if (isAppLocale(saved)) return saved;
     }
     catch { }
-    return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+    return resolveAppLocale(navigator.language);
 }
 function applyLocaleToDom(): void {
     document.documentElement.lang = locale;

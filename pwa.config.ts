@@ -27,6 +27,7 @@ const CORE_LAZY_MODULES = [
   '/src/client/features/workspace/Workspace.tsx',
   '/src/shared/locales/en-US.ts',
   '/src/shared/locales/zh-CN.ts',
+  '/src/shared/locales/vi-VN.ts',
 ] as const
 
 type BuildChunk = {

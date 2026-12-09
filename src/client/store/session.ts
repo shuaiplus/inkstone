@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { DEFAULT_SETTINGS, mergeSettings, mergeSettingsPatch } from '@shared/constants'
 import type { PublicUser, SessionInfo, SiteInfo, TotpLoginChallenge, UserSettings } from '@shared/types'
 import { api, ApiError } from '../lib/api'
-import { getLocale, setLocale, t } from '../lib/i18n'
+import { setLocale, t } from '../lib/i18n'
 import { localDb } from '../lib/db'
 import { applyThemeToDom, useUi } from './ui'
 
@@ -429,7 +429,7 @@ export function syncAppearanceToDom(settings: UserSettings): void {
   )
   setStyle('--editor-size', `${settings.editor.fontSize}px`)
   if (root.dataset.preview !== preview.layout) root.dataset.preview = preview.layout
-  if (getLocale() !== appearance.language) setLocale(appearance.language)
+  setLocale(appearance.language)
 
   useUi.getState().applyAppearance({
     theme: appearance.theme,

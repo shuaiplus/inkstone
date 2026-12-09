@@ -10,5 +10,8 @@ export async function loadExcalidrawEditor() {
     loadExcalidraw(),
     import('@excalidraw/excalidraw/index.css'),
   ])
+  if (!runtime.languages.some(({ code }) => code === 'vi-VN')) {
+    runtime.languages.push({ code: 'vi-VN', label: 'Tiếng Việt' })
+  }
   return runtime
 }
