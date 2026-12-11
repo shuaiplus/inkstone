@@ -9,6 +9,7 @@ export const AUTHORIZATION_LANGUAGE_LINKS: Record<AppLocale, string> = {
 export const JA_AUTHORIZATION_COPY = {
   header: 'MCP',
   authorization: '認可',
+  languageNavLabel: '言語',
   mcpClient: 'MCP クライアント',
   accessTitle: (clientName: string) => `${clientName} がアクセスを求めています`,
   signedInAs: 'サインイン中のアカウント：',

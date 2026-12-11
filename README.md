@@ -21,7 +21,7 @@ Inkstone is a browser-based notebook that runs on Cloudflare Workers. Notes alwa
 
 It is a complete self-hosted application. The deployer retains control of the database, attachments, and runtime environment.
 
-Every new account automatically receives two standard starter notes, one in Chinese and one in English. The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
+Every new account automatically receives two standard starter notes: one in its interface language plus a companion note (English for Chinese and Japanese accounts, Chinese for English accounts). The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
 
 ## Features
 

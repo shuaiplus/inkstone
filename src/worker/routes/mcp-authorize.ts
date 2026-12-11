@@ -304,6 +304,7 @@ function authorizationCopy(locale: AppLocale) {
     return {
       header: 'MCP',
       authorization: '授权',
+      languageNavLabel: '\u8bed\u8a00',
       mcpClient: 'MCP 客户端',
       accessTitle: (clientName: string) => `${clientName} 请求访问`,
       signedInAs: '已登录为 ',
@@ -339,6 +340,7 @@ function authorizationCopy(locale: AppLocale) {
   return {
     header: 'MCP',
     authorization: 'Authorization',
+    languageNavLabel: 'Language',
     mcpClient: 'MCP client',
     accessTitle: (clientName: string) => `${clientName} wants access`,
     signedInAs: 'Signed in as ',
@@ -429,7 +431,7 @@ function page(content: string, locale: AppLocale, currentUrl: string): string {
     @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg-sunken:#131110;--bg-base:#181614;--bg-overlay:oklch(27% .012 265);--bg-inset:oklch(14% .008 265);--bg-hover:oklch(100% 0 0/4.5%);--border-subtle:oklch(100% 0 0/6%);--border-default:oklch(100% 0 0/10%);--border-strong:oklch(100% 0 0/17%);--text-primary:oklch(93% .004 265);--text-secondary:oklch(72% .008 265);--text-tertiary:oklch(56% .009 265);--text-quaternary:oklch(43% .008 265);--accent:oklch(66.5% .15 32);--accent-hover:oklch(71% .145 32);--brand-accent:#e0664a;--danger:oklch(68% .185 22);--shadow-modal:0 0 0 1px oklch(100% 0 0/8%),0 16px 40px -8px oklch(0% 0 0/65%),0 40px 80px -20px oklch(0% 0 0/55%)}}
     .panel-header{justify-content:space-between;gap:16px}.panel-heading{display:flex;min-width:0;align-items:center}.language-switch{display:inline-flex;height:28px;flex:none;align-items:center;justify-content:center;border:1px solid var(--border-default);border-radius:8px;padding:0 8px;color:var(--text-tertiary);font-size:11.5px;font-weight:500;text-decoration:none;transition:background-color 130ms ease,border-color 130ms ease,color 130ms ease}.language-switch:hover{border-color:var(--border-strong);background:var(--bg-hover);color:var(--text-primary)}.language-switch:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
     @media(max-width:520px){body{padding:12px}.panel{border-radius:16px}.panel-header{padding:0 16px}.panel-body{padding:16px}.setting-row{gap:16px}.actions{padding-bottom:max(0px,env(safe-area-inset-bottom))}}
-  </style>${locale === 'ja-JP' ? `<style>body{font-family:'Inter Variable',-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic UI','Meiryo UI',sans-serif}</style>` : ''}<style>.language-links{display:inline-flex;gap:8px}</style></head><body><main class="panel"><header class="panel-header"><div class="panel-heading"><span>${escapeHtml(copy.header)}</span><span class="header-subtitle">${escapeHtml(copy.authorization)}</span></div><nav class="language-links" aria-label="Language">${languageLinks}</nav></header>${content}</main></body></html>`
+  </style>${locale === 'ja-JP' ? `<style>body{font-family:'Inter Variable',-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic UI','Meiryo UI',sans-serif}</style>` : ''}<style>.language-links{display:inline-flex;gap:8px}</style></head><body><main class="panel"><header class="panel-header"><div class="panel-heading"><span>${escapeHtml(copy.header)}</span><span class="header-subtitle">${escapeHtml(copy.authorization)}</span></div><nav class="language-links" aria-label="${escapeHtml(copy.languageNavLabel)}">${languageLinks}</nav></header>${content}</main></body></html>`
 }
 
 function html(c: Context<AppBindings>, body: string, status: 200 | 400 | 401 | 403 | 503): Response {
