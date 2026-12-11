@@ -5,7 +5,7 @@ const root = path.resolve('src/client');
 const localeRoot = path.resolve('src/shared/locales');
 const failures = [];
 const usedKeys = new Set();
-const forbiddenCjk = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+const forbiddenCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
 const visibleAttributes = new Set(['alt', 'aria-label', 'description', 'hint', 'label', 'placeholder', 'title']);
 const allowedHanFragments = new Map([
     [path.resolve('README.md'), ['<a href="./README_ZH.md">\u4e2d\u6587</a>']],
