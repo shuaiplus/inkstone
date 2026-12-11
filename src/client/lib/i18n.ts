@@ -9,6 +9,7 @@ const listeners = new Set<() => void>();
 const messages: Record<AppLocale, Record<string, string>> = {
     'en-US': {},
     'zh-CN': {},
+    'ja-JP': {},
 };
 let enMessagesCache: Record<string, string> | null = null;
 const apiCodeMessages: Record<string, MessageKey> = {
@@ -43,6 +44,7 @@ let initPromise: Promise<void> | null = null;
 const localeLoaders: Record<AppLocale, () => Promise<Record<string, string>>> = {
     'en-US': () => import('@shared/locales/en-US').then((m) => m.EN_US_MESSAGES as unknown as Record<string, string>),
     'zh-CN': () => import('@shared/locales/zh-CN').then((m) => m.ZH_CN_MESSAGES as unknown as Record<string, string>),
+    'ja-JP': () => import('@shared/locales/ja-JP').then((m) => m.JA_JP_MESSAGES as unknown as Record<string, string>),
 };
 const loadedLocales = new Set<AppLocale>();
 async function ensureLocaleLoaded(target: AppLocale): Promise<void> {
@@ -60,9 +62,10 @@ export async function initI18n(): Promise<void> {
     initPromise = (async () => {
         await ensureLocaleLoaded('en-US');
         if (locale !== 'en-US') await ensureLocaleLoaded(locale);
-        // Preload the other locale in background for instant switching, but don't block init
-        const other: AppLocale = locale === 'en-US' ? 'zh-CN' : 'en-US';
-        if (!loadedLocales.has(other)) void ensureLocaleLoaded(other);
+        // Preload the other locales in background for instant switching, but don't block init
+        for (const other of Object.keys(localeLoaders) as AppLocale[]) {
+            if (!loadedLocales.has(other)) void ensureLocaleLoaded(other);
+        }
         applyLocaleToDom();
     })();
     return initPromise;
@@ -118,7 +121,7 @@ export function getLocale(): AppLocale {
     return locale;
 }
 export function setLocale(next: AppLocale, persist = true): void {
-    if (next !== 'zh-CN' && next !== 'en-US')
+    if (next !== 'zh-CN' && next !== 'en-US' && next !== 'ja-JP')
         return;
     locale = next;
     if (persist) {
@@ -154,11 +157,14 @@ export function localeTag(): string {
 function detectInitialLocale(): AppLocale {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved === 'zh-CN' || saved === 'en-US')
+        if (saved === 'zh-CN' || saved === 'en-US' || saved === 'ja-JP')
             return saved;
     }
     catch { }
-    return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+    const language = navigator.language.toLowerCase();
+    if (language.startsWith('zh'))
+        return 'zh-CN';
+    return language.startsWith('ja') ? 'ja-JP' : 'en-US';
 }
 function applyLocaleToDom(): void {
     document.documentElement.lang = locale;

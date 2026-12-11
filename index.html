@@ -38,13 +38,15 @@
           root.dataset.background = background
           var storedLocale = localStorage.getItem('inkstone-locale')
           var locale =
-            storedLocale === 'zh-CN' || storedLocale === 'en-US'
+            storedLocale === 'zh-CN' || storedLocale === 'en-US' || storedLocale === 'ja-JP'
               ? storedLocale
-              : saved && (saved.language === 'zh-CN' || saved.language === 'en-US')
+              : saved && (saved.language === 'zh-CN' || saved.language === 'en-US' || saved.language === 'ja-JP')
                 ? saved.language
                 : navigator.language.toLowerCase().startsWith('zh')
                   ? 'zh-CN'
-                  : 'en-US'
+                  : navigator.language.toLowerCase().startsWith('ja')
+                    ? 'ja-JP'
+                    : 'en-US'
           root.lang = locale
           document.title = 'Inkstone'
           var description = document.querySelector('meta[name="description"]')

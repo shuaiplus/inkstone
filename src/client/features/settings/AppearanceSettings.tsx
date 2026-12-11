@@ -37,6 +37,7 @@ export function AppearanceSettings({
             options={[
               { value: 'zh-CN', label: t("settings.simplified_chinese") },
               { value: 'en-US', label: t("settings.english") },
+              { value: 'ja-JP', label: t("settings.japanese") },
             ]}
           />
         </SettingRow>

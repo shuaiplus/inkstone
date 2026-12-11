@@ -650,6 +650,7 @@ export const EN_US_MESSAGES = {
     "settings.empty_trash": "Empty trash",
     "settings.enabled": "Enabled",
     "settings.english": "English",
+    "settings.japanese": "Japanese",
     "settings.enter_only_the_bucket_name_and_create_it_directly": ", enter only the bucket name, and create it directly.",
     "settings.enter_only_the_bucket_name_leave_everything_else_unchanged_and_create_it": ", enter only the bucket name, leave everything else unchanged, and create it.",
     "settings.enter_referral_code_2hc5e_in_referral_bonus_at_the_bottom_of_my_page_to": "Enter referral code 2HC5E in Referral Bonus at the bottom of My Page to receive 5 GB extra.",

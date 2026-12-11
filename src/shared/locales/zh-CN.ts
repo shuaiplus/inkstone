@@ -651,6 +651,7 @@ export const ZH_CN_MESSAGES = {
     "settings.empty_trash": "清空回收站",
     "settings.enabled": "启用",
     "settings.english": "英文",
+    "settings.japanese": "日文",
     "settings.enter_only_the_bucket_name_and_create_it_directly": "，只输入存储桶名称，直接创建。",
     "settings.enter_only_the_bucket_name_leave_everything_else_unchanged_and_create_it": "，只输入桶的名字，其他地方不动，直接创建。",
     "settings.enter_referral_code_2hc5e_in_referral_bonus_at_the_bottom_of_my_page_to": "在 My Page 最下面的 Referral Bonus 填入推荐码 2HC5E，可额外获得 5 GB。",
