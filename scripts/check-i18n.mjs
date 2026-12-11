@@ -5,7 +5,7 @@ const root = path.resolve('src/client');
 const localeRoot = path.resolve('src/shared/locales');
 const failures = [];
 const usedKeys = new Set();
-const forbiddenCjk = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+const forbiddenCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
 const visibleAttributes = new Set(['alt', 'aria-label', 'description', 'hint', 'label', 'placeholder', 'title']);
 const allowedHanFragments = new Map([
     [path.resolve('README.md'), ['<a href="./README_ZH.md">\u4e2d\u6587</a>']],
@@ -14,7 +14,6 @@ const allowedHanFragments = new Map([
     [path.resolve('src/worker/routes/mcp-authorize.ts'), [
         'AI \u4e0e MCP',
         '\u6388\u6743',
-        '\u5207\u6362\u4e3a\u82f1\u6587',
         'MCP \u5ba2\u6237\u7aef',
         '\u8bf7\u6c42\u8bbf\u95ee',
         '\u5df2\u767b\u5f55\u4e3a ',
@@ -47,11 +46,19 @@ const allowedHanFragments = new Map([
         '\u4e2d\u6587',
     ]],
 ]);
+const cjkAllowedFiles = new Set([
+    path.join(localeRoot, 'zh-CN.ts'),
+    path.join(localeRoot, 'ja-JP.ts'),
+    path.resolve('src/worker/routes/mcp-authorize-ja.ts'),
+]);
 const english = readMessages(path.join(localeRoot, 'en-US.ts'), 'EN_US_MESSAGES');
 const chinese = readMessages(path.join(localeRoot, 'zh-CN.ts'), 'ZH_CN_MESSAGES');
+const japanese = readMessages(path.join(localeRoot, 'ja-JP.ts'), 'JA_JP_MESSAGES');
 for (const key of english.keys()) {
     if (!chinese.has(key))
         failures.push(`missing zh-CN message: ${key}`);
+    if (!japanese.has(key))
+        failures.push(`missing ja-JP message: ${key}`);
     if (!/^[a-z][a-z0-9]*(?:\.[a-z0-9_]+)+$/.test(key))
         failures.push(`invalid English message key: ${key}`);
     if (forbiddenCjk.test(key))
@@ -61,11 +68,17 @@ for (const key of chinese.keys()) {
     if (!english.has(key))
         failures.push(`missing en-US message: ${key}`);
 }
+for (const key of japanese.keys()) {
+    if (!english.has(key))
+        failures.push(`missing en-US message for ja-JP key: ${key}`);
+}
 for (const [key, value] of english) {
     if (forbiddenCjk.test(value))
         failures.push(`untranslated en-US message: ${key}`);
     if (placeholders(value) !== placeholders(chinese.get(key) ?? ''))
         failures.push(`placeholder mismatch: ${key}`);
+    if (placeholders(value) !== placeholders(japanese.get(key) ?? ''))
+        failures.push(`ja-JP placeholder mismatch: ${key}`);
 }
 const englishOnlyPaths = [
     path.resolve('src'),
@@ -75,7 +88,7 @@ const englishOnlyPaths = [
     path.resolve('.github'),
 ];
 for (const file of englishOnlyPaths.flatMap((target) => fs.existsSync(target) ? [...walk(target)] : [])) {
-    if (file === path.join(localeRoot, 'zh-CN.ts') || !isTextSource(file))
+    if (cjkAllowedFiles.has(file) || !isTextSource(file))
         continue;
     rejectHan(file);
 }
@@ -142,7 +155,7 @@ if (failures.length) {
     failures.forEach((failure) => console.error(`  ${failure}`));
     process.exit(1);
 }
-console.log(`i18n check passed: ${english.size} English keys with complete en-US and zh-CN resources`);
+console.log(`i18n check passed: ${english.size} English keys with complete en-US, zh-CN, and ja-JP resources`);
 function placeholders(value) {
     return [...value.matchAll(/\{[A-Za-z0-9_]+\}/g)].map((match) => match[0]).sort().join('|');
 }
@@ -161,7 +174,7 @@ function rejectHan(file) {
     const before = checked.slice(0, match.index);
     const line = before.split(/\r?\n/).length;
     const column = match.index - Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r'));
-    failures.push(`${path.relative(process.cwd(), file)}:${line}:${column} Chinese text is allowed only in src/shared/locales/zh-CN.ts`);
+    failures.push(`${path.relative(process.cwd(), file)}:${line}:${column} CJK text is allowed only in the zh-CN and ja-JP locale resources`);
 }
 function insideTranslationCall(node) {
     let current = node;

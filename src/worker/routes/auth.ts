@@ -386,7 +386,9 @@ async function enforceAttemptBudget(
 }
 
 function normalizeLocale(value: unknown): AppLocale {
-  return typeof value === 'string' && value.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
+  const language = typeof value === 'string' ? value.toLowerCase() : ''
+  if (language.startsWith('en')) return 'en-US'
+  return language.startsWith('ja') ? 'ja-JP' : 'zh-CN'
 }
 
 export function normalizeDisplayName(value: unknown): string | null {

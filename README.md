@@ -21,7 +21,7 @@ Inkstone is a browser-based notebook that runs on Cloudflare Workers. Notes alwa
 
 It is a complete self-hosted application. The deployer retains control of the database, attachments, and runtime environment.
 
-Every new account automatically receives two standard starter notes, one in Chinese and one in English. The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
+Every new account automatically receives two standard starter notes: one in its interface language plus a companion note (English for Chinese and Japanese accounts, Chinese for English accounts). The browser-only demo reuses the same note content; refreshing the page restores these two starter notes instead of loading a separate set of demo data.
 
 ## Features
 
@@ -35,7 +35,7 @@ Every new account automatically receives two standard starter notes, one in Chin
 | Reliability | Installable PWA, offline app launch, browser-side cache, **offline write queue and optimistic concurrency control**, immediate local mutations with rollback, stale-sync protection, conflict copies, realtime notifications, and elected-tab polling fallback |
 | Sharing | Public note links with optional access passwords and expiration dates |
 | Portability | JSON and ZIP exports, directly readable **Markdown**, attachment export, and **manual or scheduled WebDAV/S3 backups** |
-| Interface | **Desktop and mobile layouts**, **dark/light themes**, accent colors, Simplified Chinese, English, and owner-only update notifications |
+| Interface | **Desktop and mobile layouts**, **dark/light themes**, accent colors, Simplified Chinese, English, Japanese, and owner-only update notifications |
 
 ## Data storage
 
@@ -79,7 +79,7 @@ Existing databases are upgraded automatically through versioned, idempotent migr
 | `npm run dev:demo` | Start the reset-on-refresh browser-only demo |
 | `npm run typecheck` | Run TypeScript project checks |
 | `npm run test:unit` | Run the Vitest unit test suite |
-| `npm run i18n:check` | Verify parity between the English and Chinese locale resources |
+| `npm run i18n:check` | Verify parity between the English, Chinese, and Japanese locale resources |
 | `npm run comments:check` | Enforce the source-comment policy |
 | `npm run build` | Type-check and create a production build |
 | `npm run deploy:kv` | Build and deploy with `wrangler.kv.toml` |
