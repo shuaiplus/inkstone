@@ -420,7 +420,7 @@ export async function listMcpTags(db: D1Database, userId: string, limit = 100): 
   const { results } = await db.prepare(
     `SELECT t.id, t.name, t.color, COUNT(n.id) AS note_count
        FROM tags t LEFT JOIN note_tags nt ON nt.tag_id = t.id
-       LEFT JOIN notes n ON n.id = nt.note_id AND n.user_id = t.user_id AND n.deleted_at IS NULL
+       LEFT JOIN notes n ON n.id = nt.note_id AND +n.user_id = t.user_id AND n.deleted_at IS NULL
       WHERE t.user_id = ?1
       GROUP BY t.id, t.name, t.color
       ORDER BY note_count DESC, t.name COLLATE NOCASE ASC LIMIT ?2`,

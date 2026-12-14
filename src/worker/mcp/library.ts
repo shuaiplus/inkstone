@@ -432,7 +432,7 @@ export async function previewMcpTagChange(
   const normalizedName = nextName == null ? null : normalizeTagName(nextName)
   const [usage, destination] = await Promise.all([
     db.prepare(
-      `SELECT COUNT(*) AS total FROM note_tags nt JOIN notes n ON n.id = nt.note_id
+      `SELECT COUNT(*) AS total FROM note_tags nt CROSS JOIN notes n ON n.id = nt.note_id
         WHERE n.user_id = ?1 AND nt.tag_id = ?2`,
     ).bind(userId, tagId).first<{ total: number }>(),
     normalizedName ? loadTagByName(db, userId, normalizedName, tagId) : Promise.resolve(null),
@@ -1070,8 +1070,8 @@ async function loadFolderOrNull(db: D1Database, userId: string, id: string): Pro
 async function loadTagOrNull(db: D1Database, userId: string, id: string) {
   const row = await db.prepare(
     `SELECT t.id, t.name, t.color, t.is_manual,
-       (SELECT COUNT(*) FROM note_tags nt JOIN notes n ON n.id = nt.note_id
-         WHERE nt.tag_id = t.id AND n.user_id = t.user_id AND n.deleted_at IS NULL) AS note_count
+       (SELECT COUNT(*) FROM note_tags nt CROSS JOIN notes n ON n.id = nt.note_id
+         WHERE nt.tag_id = t.id AND +n.user_id = t.user_id AND n.deleted_at IS NULL) AS note_count
        FROM tags t WHERE t.id = ?1 AND t.user_id = ?2`,
   ).bind(id, userId).first<{
     id: string
