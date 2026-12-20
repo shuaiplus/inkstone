@@ -625,6 +625,15 @@ const PURIFY_CONFIG = {
     ],
     ALLOW_DATA_ATTR: true,
 };
+const ALLOWED_EMBED_HOSTS = new Set([
+    'player.bilibili.com',
+    'www.youtube.com',
+    'youtube.com',
+    'm.youtube.com',
+    'www.youtube-nocookie.com',
+    'youtube-nocookie.com',
+    'open.douyin.com',
+]);
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.nodeName === 'A' && node.getAttribute('target')?.toLowerCase() === '_blank') {
         node.setAttribute('rel', 'noopener noreferrer');
@@ -640,10 +649,25 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
             node.remove();
             return;
         }
+        const isYouTube = /(^|\.)youtube(-nocookie)?\.com$/.test(url.hostname);
+        const isDouyin = url.hostname === 'open.douyin.com';
+        if (isYouTube && !url.pathname.startsWith('/embed/')) {
+            node.remove();
+            return;
+        }
+        if (isDouyin && !url.pathname.startsWith('/player/video')) {
+            node.remove();
+            return;
+        }
         node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
-        node.setAttribute('referrerpolicy', 'no-referrer');
+        node.setAttribute(
+            'referrerpolicy',
+            isYouTube ? 'strict-origin-when-cross-origin' : isDouyin ? 'unsafe-url' : 'no-referrer',
+        );
         node.setAttribute('loading', 'lazy');
-        node.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+        node.setAttribute('allow', isYouTube
+            ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen'
+            : 'autoplay; fullscreen; picture-in-picture');
         node.setAttribute('allowfullscreen', '');
         node.setAttribute('frameborder', '0');
     }
