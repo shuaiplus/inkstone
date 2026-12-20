@@ -38,7 +38,8 @@ export function createApp() {
       'Content-Security-Policy',
         "default-src 'self'; base-uri 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
         `img-src 'self' data: blob: ${imageSchemes}; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; ` +
-        `manifest-src 'self'; media-src 'self' blob:; form-action ${formAction}; frame-src 'none'; ` +
+        `manifest-src 'self'; media-src 'self' blob:; form-action ${formAction}; ` +
+        "frame-src https://player.bilibili.com https://www.youtube.com https://youtube.com https://m.youtube.com https://www.youtube-nocookie.com https://youtube-nocookie.com https://open.douyin.com; " +
         "frame-ancestors 'none'; object-src 'none'",
     )
     if (isHttps) {
