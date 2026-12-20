@@ -609,8 +609,8 @@ const PURIFY_CONFIG = {
         'lang',
         'dir',
     ],
-    ADD_TAGS: ['figure', 'figcaption', 'details', 'summary'],
-    FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed', 'form', 'input', 'link', 'base'],
+    ADD_TAGS: ['figure', 'figcaption', 'details', 'summary', 'iframe'],
+    FORBID_TAGS: ['style', 'script', 'object', 'embed', 'form', 'input', 'link', 'base'],
     FORBID_ATTR: [
         'style',
         'onerror',
@@ -628,6 +628,24 @@ const PURIFY_CONFIG = {
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.nodeName === 'A' && node.getAttribute('target')?.toLowerCase() === '_blank') {
         node.setAttribute('rel', 'noopener noreferrer');
+    }
+    if (node.nodeName === 'IFRAME') {
+        let url: URL | null = null;
+        try {
+            url = new URL(node.getAttribute('src') ?? '');
+        } catch {
+            url = null;
+        }
+        if (!url || url.protocol !== 'https:' || !ALLOWED_EMBED_HOSTS.has(url.hostname)) {
+            node.remove();
+            return;
+        }
+        node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+        node.setAttribute('referrerpolicy', 'no-referrer');
+        node.setAttribute('loading', 'lazy');
+        node.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+        node.setAttribute('allowfullscreen', '');
+        node.setAttribute('frameborder', '0');
     }
 });
 export interface MarkdownBlock {
