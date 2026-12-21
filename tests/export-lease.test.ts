@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { Hono } from 'hono'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AppBindings } from '../src/worker/env'

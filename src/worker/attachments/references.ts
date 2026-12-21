@@ -10,7 +10,6 @@ export async function collectAttachmentReferences(
   const references = new Map<string, number>()
   if (wantedIds?.size === 0) return references
 
-  // Retained versions must remain restorable after unused attachments are pruned.
   for (const table of ['notes', 'note_versions'] as const) {
     let afterId = ''
     while (true) {

@@ -1,4 +1,5 @@
 import type { AccentName, UserSettings, ViewKind } from './types'
+import { APP_LOCALES } from './locale'
 import { version as packageVersion } from '../../package.json'
 
 export const APP_VERSION = packageVersion
@@ -16,7 +17,6 @@ export const SESSION_RENEW_BEFORE_MS = SESSION_TTL_MS / 2
 export const LIMITS = {
   passwordMaxLength: 128,
   titleMaxLength: 512,
-  // D1 limits an entire row to 2,000,000 bytes; reserve room for note metadata.
   contentMaxBytes: 1_900_000,
   folderNameMaxLength: 120,
   tagNameMaxLength: 60,
@@ -110,7 +110,6 @@ export const BACKUP_INTERVALS: Record<string, number> = {
 }
 
 const THEMES = ['light', 'dark', 'system'] as const
-const LANGUAGES = ['zh-CN', 'en-US'] as const
 const ACCENT_NAMES = ACCENTS.map((accent) => accent.name)
 const BACKGROUND_NAMES = ['paper', 'white'] as const
 const DENSITIES = ['comfortable', 'compact'] as const
@@ -133,7 +132,7 @@ export function mergeSettings(partial: unknown): UserSettings {
   base.appearance.theme = enumValue(appearance.theme, THEMES, base.appearance.theme)
   base.appearance.language = enumValue(
     appearance.language,
-    LANGUAGES,
+    APP_LOCALES,
     base.appearance.language,
   )
   base.appearance.accent = enumValue(appearance.accent, ACCENT_NAMES, base.appearance.accent)

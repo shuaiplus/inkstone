@@ -1,4 +1,5 @@
 import { LIMITS, mergeSettings } from '@shared/constants'
+import { resolveAppLocale } from '@shared/locale'
 import { countText, deriveExcerpt, deriveTitle, extractTags, sortTagNames } from '@shared/markdown-utils'
 import { truncateText } from '@shared/text-utils'
 import { welcomeNoteTemplates } from '@shared/welcome-notes'
@@ -55,7 +56,8 @@ export function newDemoId(): string {
 export function createDemoState(): DemoState {
   const now = Date.now()
   const folders: Folder[] = []
-  const notes = welcomeNoteTemplates('zh-CN').map(({ content }, index) =>
+  const language = resolveAppLocale(globalThis.navigator?.language) === 'vi-VN' ? 'vi-VN' : 'zh-CN'
+  const notes = welcomeNoteTemplates(language).map(({ content }, index) =>
     note(seedId(20 + index), content, null, now - index, { isPinned: true, isStarred: true }),
   )
   const tagIds = new Map<string, string>()
@@ -89,7 +91,7 @@ export function createDemoState(): DemoState {
       role: 'owner',
       createdAt: now - 86_400_000 * 30,
     },
-    settings: mergeSettings({ sync: { realtime: false, pollIntervalMs: 300_000 } }),
+    settings: mergeSettings({ appearance: { language }, sync: { realtime: false, pollIntervalMs: 300_000 } }),
     notes: new Map(notes.map((item) => [item.id, item])),
     folders: new Map(folders.map((item) => [item.id, item])),
     tagIds,

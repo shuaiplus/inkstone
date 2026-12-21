@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { LIMITS } from '@shared/constants'
+import { APP_LOCALES, isAppLocale, resolveAppLocale } from '@shared/locale'
 import type { AppLocale } from '@shared/types'
 import type { AppBindings } from '../env'
 import { ApiError } from '../lib/errors'
@@ -58,7 +59,7 @@ mcpAuthorizeRoutes.get('/authorize', async (c) => {
         locale,
         currentUrl: c.req.url,
       })
-    : loginPage(client.clientName || 'MCP client', locale, c.req.url), 200)
+    : loginPage(client.clientName || copy.mcpClient, locale, c.req.url), 200)
 })
 
 mcpAuthorizeRoutes.post('/authorize', async (c) => {
@@ -301,8 +302,7 @@ function authorizationCopy(locale: AppLocale) {
     return {
       header: 'MCP',
       authorization: '授权',
-      switchLabel: 'EN',
-      switchAria: '切换为英文',
+      languageLabel: '\u8bed\u8a00',
       mcpClient: 'MCP 客户端',
       accessTitle: (clientName: string) => `${clientName} 请求访问`,
       signedInAs: '已登录为 ',
@@ -335,11 +335,47 @@ function authorizationCopy(locale: AppLocale) {
       sessionExpired: 'Inkstone 会话已过期，请登录后重试。',
     }
   }
+  if (locale === 'vi-VN') {
+    return {
+      header: 'MCP',
+      authorization: 'Cấp quyền',
+      languageLabel: 'Ngôn ngữ',
+      mcpClient: 'Ứng dụng MCP',
+      accessTitle: (clientName: string) => `${clientName} yêu cầu quyền truy cập`,
+      signedInAs: 'Đã đăng nhập bằng tài khoản ',
+      accountOnly: '. Chỉ có thể truy cập ghi chú của tài khoản này.',
+      permissions: 'Quyền truy cập',
+      readTitle: 'Đọc và tìm kiếm ghi chú',
+      readDetail: 'Bắt buộc. Ứng dụng AI đã kết nối chỉ nhận nội dung ghi chú mà công cụ chọn đọc.',
+      readRequiredAria: 'Quyền đọc và tìm kiếm ghi chú là bắt buộc',
+      writeTitle: 'Chỉnh sửa thư viện ghi chú',
+      writeDetail: 'Cho phép sửa ghi chú, thư mục, thẻ, thuộc tính và tệp đính kèm. Khi có yêu cầu rõ ràng, ứng dụng cũng có thể tạo liên kết chia sẻ hoặc chạy bản sao lưu đã cấu hình. Thao tác ghi có cơ chế chống xung đột và dùng khóa chống thực thi lặp.',
+      trashTitle: 'Chuyển ghi chú vào thùng rác',
+      trashDetail: 'Chỉ chuyển vào thùng rác. Không thể xóa vĩnh viễn qua MCP.',
+      privacy: 'Quyền riêng tư',
+      privacyDetail: (clientName: string) =>
+        `Dữ liệu dịch vụ được mã hóa khi lưu trữ trên Cloudflare. Nội dung ghi chú chỉ được gửi tới ${clientName} khi công cụ đọc nội dung đó. Sau khi gửi, dữ liệu tuân theo chính sách quyền riêng tư của ứng dụng nhận.`,
+      cancel: 'Hủy',
+      allowAccess: 'Cho phép truy cập',
+      signInTitle: (clientName: string) => `Đăng nhập để cấp quyền cho ${clientName}`,
+      passwordOnly: 'Mật khẩu chỉ được gửi đến máy chủ Inkstone này.',
+      inkstoneAccount: 'Tài khoản Inkstone',
+      username: 'Tên người dùng',
+      password: 'Mật khẩu',
+      signInContinue: 'Đăng nhập và tiếp tục',
+      needAccount: 'Chưa có tài khoản? Hãy mở Inkstone trong một tab khác trước.',
+      signInFailed: 'Đăng nhập thất bại',
+      authorizationFailed: 'Cấp quyền thất bại',
+      openInkstone: 'Mở Inkstone',
+      mcpDisabled: 'MCP đã bị tắt trong cài đặt Inkstone.',
+      unknownClient: 'Không tìm thấy ứng dụng OAuth.',
+      sessionExpired: 'Phiên Inkstone đã hết hạn. Hãy đăng nhập rồi thử lại.',
+    }
+  }
   return {
     header: 'MCP',
     authorization: 'Authorization',
-    switchLabel: '中文',
-    switchAria: 'Switch to Chinese',
+    languageLabel: 'Language',
     mcpClient: 'MCP client',
     accessTitle: (clientName: string) => `${clientName} wants access`,
     signedInAs: 'Signed in as ',
@@ -400,17 +436,21 @@ function authorizationLocale(c: Context<AppBindings>): AppLocale {
     } catch {
     }
   }
-  return c.req.header('Accept-Language')?.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
+  return resolveAppLocale(c.req.header('Accept-Language'), 'zh-CN')
 }
 
-function isAppLocale(value: unknown): value is AppLocale {
-  return value === 'zh-CN' || value === 'en-US'
+const LANGUAGE_NAMES: Record<AppLocale, string> = {
+  'zh-CN': '中文',
+  'en-US': 'English',
+  'vi-VN': 'Tiếng Việt',
 }
 
-function languageSwitchUrl(currentUrl: string, locale: AppLocale): string {
+function languageLinks(currentUrl: string, locale: AppLocale): string {
   const url = new URL(currentUrl)
-  url.searchParams.set(LOCALE_QUERY, locale === 'zh-CN' ? 'en-US' : 'zh-CN')
-  return url.pathname + url.search
+  return APP_LOCALES.map((target) => {
+    url.searchParams.set(LOCALE_QUERY, target)
+    return `<a class="language-switch" href="${escapeHtml(url.pathname + url.search)}" lang="${target}" hreflang="${target}"${target === locale ? ' aria-current="true"' : ''}>${escapeHtml(LANGUAGE_NAMES[target])}</a>`
+  }).join('')
 }
 
 function logoMark(): string {
@@ -419,14 +459,13 @@ function logoMark(): string {
 
 function page(content: string, locale: AppLocale, currentUrl: string): string {
   const copy = authorizationCopy(locale)
-  const nextLocale = locale === 'zh-CN' ? 'en-US' : 'zh-CN'
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inkstone · ${escapeHtml(copy.authorization)}</title><style>
     :root{color-scheme:light;--bg-sunken:#f1efe9;--bg-base:#f7f5f1;--bg-overlay:#fff;--bg-inset:oklch(96.8% .005 90);--bg-hover:oklch(20% .01 265/4%);--border-subtle:oklch(20% .01 265/7%);--border-default:oklch(20% .01 265/11%);--border-strong:oklch(20% .01 265/17%);--text-primary:oklch(21% .01 265);--text-secondary:oklch(44% .01 265);--text-tertiary:oklch(58% .009 265);--text-quaternary:oklch(70% .007 265);--accent:oklch(54% .15 30);--accent-hover:oklch(48.5% .155 30);--accent-contrast:oklch(99% 0 0);--accent-soft:color-mix(in oklab,var(--accent) 14%,transparent);--accent-ring:color-mix(in oklab,var(--accent) 34%,transparent);--brand-accent:#bb4430;--danger:oklch(64% .19 22);--shadow-modal:0 0 0 1px oklch(20% .01 265/7%),0 8px 16px -4px oklch(20% .01 265/8%),0 24px 48px -12px oklch(20% .01 265/16%)}
     *{box-sizing:border-box}html{min-height:100%;background:var(--bg-sunken)}body{min-height:100vh;min-height:100dvh;margin:0;display:grid;place-items:center;padding:24px;background:var(--bg-sunken);color:var(--text-primary);font-family:'Inter Variable',-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI',Inter,Roboto,'PingFang SC','Microsoft YaHei UI',sans-serif;-webkit-font-smoothing:antialiased}.panel{width:min(100%,560px);overflow:hidden;border:1px solid var(--border-default);border-radius:20px;background:var(--bg-overlay);box-shadow:var(--shadow-modal)}.panel-header{display:flex;height:48px;align-items:center;border-bottom:1px solid var(--border-subtle);padding:0 20px;font-size:14px;font-weight:600;letter-spacing:-.012em}.header-subtitle{margin-left:8px;border-left:1px solid var(--border-default);padding-left:8px;color:var(--text-tertiary);font-size:11.5px;font-weight:400;letter-spacing:0}.panel-body{padding:18px 20px 20px}.request-card{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-base);padding:14px}.brand-mark{display:grid;width:34px;height:34px;flex:none;place-items:center}.logo{display:block;width:32px;height:32px}.logo rect{fill:var(--text-primary)}.logo path{fill:var(--brand-accent)}.request-copy{min-width:0;flex:1}.title-line{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:7px}.request-copy h1{margin:0;color:var(--text-primary);font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.012em;overflow-wrap:anywhere}.request-copy p{margin:4px 0 0;color:var(--text-tertiary);font-size:11.5px;line-height:1.55}.account{color:var(--text-secondary);font-weight:600}.badge{border-radius:999px;background:var(--accent-soft);padding:2px 6px;color:var(--accent);font-size:10px;font-weight:600;line-height:1.4}.form-section{margin-top:20px}.form-section h2{margin:0 0 4px;padding:0 1px;color:var(--text-quaternary);font-size:10.5px;font-weight:600;line-height:1.4;letter-spacing:.055em;text-transform:uppercase}.settings-list{width:100%}.setting-row{display:flex;min-height:58px;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--border-subtle);padding:10px 1px}.setting-row:not(.fixed){cursor:pointer}.setting-copy{min-width:0;flex:1}.setting-copy strong{display:block;color:var(--text-primary);font-size:13px;font-weight:500;line-height:1.4}.setting-copy small{display:block;margin-top:2px;color:var(--text-tertiary);font-size:11.5px;line-height:1.48}.switch{position:relative;width:34px;height:20px;flex:none;appearance:none;border:0;border-radius:999px;background:var(--border-strong);cursor:pointer;transition:background-color 180ms ease}.switch:after{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.16);content:'';transition:transform 180ms ease}.switch:checked{background:var(--accent)}.switch:checked:after{transform:translateX(14px)}.switch:disabled{cursor:not-allowed;opacity:.46}.switch:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.privacy-row{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-base);padding:12px}.privacy-icon{display:grid;width:26px;height:26px;flex:none;place-items:center;border-radius:8px;background:var(--accent-soft);color:var(--accent)}.privacy-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.privacy-row p{margin:0;color:var(--text-tertiary);font-size:11.5px;line-height:1.55}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}button,.link{display:inline-flex;min-height:32px;align-items:center;justify-content:center;border-radius:8px;padding:0 12px;font-family:inherit;font-size:12.5px;font-weight:500;text-decoration:none;cursor:pointer;transition:background-color 130ms ease,border-color 130ms ease,filter 130ms ease}.primary{border:1px solid transparent;background:var(--accent);color:var(--accent-contrast);box-shadow:0 1px 2px rgba(0,0,0,.14)}.primary:hover{background:var(--accent-hover)}.secondary{border:1px solid var(--border-default);background:transparent;color:var(--text-secondary)}.secondary:hover{border-color:var(--border-strong);background:var(--bg-hover);color:var(--text-primary)}button:focus-visible,.link:focus-visible,.field input:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}button:disabled{cursor:wait;opacity:.5}.login-form .form-section{margin-top:18px}.field{display:grid;gap:5px;margin-top:11px;color:var(--text-secondary);font-size:11.5px;font-weight:500}.field input{width:100%;height:36px;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-inset);padding:0 10px;color:var(--text-primary);font-family:inherit;font-size:13px;font-weight:400;outline:none;transition:border-color 130ms ease,box-shadow 130ms ease}.field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}.error{margin:9px 0 0;color:var(--danger);font-size:11.5px;line-height:1.45}.error:empty{display:none}.wide{width:100%;margin-top:14px}.foot{margin:12px 0 0;text-align:center;color:var(--text-quaternary);font-size:10.5px;line-height:1.5}
     @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg-sunken:#131110;--bg-base:#181614;--bg-overlay:oklch(27% .012 265);--bg-inset:oklch(14% .008 265);--bg-hover:oklch(100% 0 0/4.5%);--border-subtle:oklch(100% 0 0/6%);--border-default:oklch(100% 0 0/10%);--border-strong:oklch(100% 0 0/17%);--text-primary:oklch(93% .004 265);--text-secondary:oklch(72% .008 265);--text-tertiary:oklch(56% .009 265);--text-quaternary:oklch(43% .008 265);--accent:oklch(66.5% .15 32);--accent-hover:oklch(71% .145 32);--brand-accent:#e0664a;--danger:oklch(68% .185 22);--shadow-modal:0 0 0 1px oklch(100% 0 0/8%),0 16px 40px -8px oklch(0% 0 0/65%),0 40px 80px -20px oklch(0% 0 0/55%)}}
-    .panel-header{justify-content:space-between;gap:16px}.panel-heading{display:flex;min-width:0;align-items:center}.language-switch{display:inline-flex;height:28px;flex:none;align-items:center;justify-content:center;border:1px solid var(--border-default);border-radius:8px;padding:0 8px;color:var(--text-tertiary);font-size:11.5px;font-weight:500;text-decoration:none;transition:background-color 130ms ease,border-color 130ms ease,color 130ms ease}.language-switch:hover{border-color:var(--border-strong);background:var(--bg-hover);color:var(--text-primary)}.language-switch:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+    .panel-header{justify-content:space-between;gap:8px}.panel-heading{display:flex;min-width:0;align-items:center}.language-links{display:flex;flex:none;gap:4px}.language-switch{display:inline-flex;height:28px;align-items:center;justify-content:center;border:1px solid var(--border-default);border-radius:8px;padding:0 6px;color:var(--text-secondary);font-size:11.5px;font-weight:500;text-decoration:none;transition:background-color 130ms ease,border-color 130ms ease,color 130ms ease}.language-switch:hover{border-color:var(--border-strong);background:var(--bg-hover);color:var(--text-primary)}.language-switch[aria-current]{background:var(--accent-soft);color:var(--accent)}.language-switch:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
     @media(max-width:520px){body{padding:12px}.panel{border-radius:16px}.panel-header{padding:0 16px}.panel-body{padding:16px}.setting-row{gap:16px}.actions{padding-bottom:max(0px,env(safe-area-inset-bottom))}}
-  </style></head><body><main class="panel"><header class="panel-header"><div class="panel-heading"><span>${escapeHtml(copy.header)}</span><span class="header-subtitle">${escapeHtml(copy.authorization)}</span></div><a class="language-switch" href="${escapeHtml(languageSwitchUrl(currentUrl, locale))}" hreflang="${nextLocale}" aria-label="${escapeHtml(copy.switchAria)}">${escapeHtml(copy.switchLabel)}</a></header>${content}</main></body></html>`
+  </style></head><body><main class="panel"><header class="panel-header"><div class="panel-heading"><span>${escapeHtml(copy.header)}</span><span class="header-subtitle">${escapeHtml(copy.authorization)}</span></div><nav class="language-links" aria-label="${escapeHtml(copy.languageLabel)}">${languageLinks(currentUrl, locale)}</nav></header>${content}</main></body></html>`
 }
 
 function html(c: Context<AppBindings>, body: string, status: 200 | 400 | 401 | 403 | 503): Response {

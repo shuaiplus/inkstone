@@ -1,6 +1,8 @@
 import { decodeDataValue } from './data-attr';
 import { t } from "../i18n";
 import { highlightWithPrism } from './prism';
+import { configureDrawings } from './drawings';
+export { getDrawingEditTarget, renderPendingDrawings } from './drawings';
 
 const OPTIONAL_RENDERER_LOAD_TIMEOUT_MS = 15000;
 
@@ -426,8 +428,10 @@ export interface EnhanceOptions {
     mermaid: boolean;
     dark: boolean;
     codeBlockCollapseLines?: number;
+    editableDrawings?: boolean;
 }
 export async function enhancePreview(root: HTMLElement, options: EnhanceOptions): Promise<void> {
+    configureDrawings(root, options.dark, options.editableDrawings === true);
     if (options.mermaid) {
         hydrateCachedMermaid(root, options.dark);
         const hasPendingDiagram = [...root.querySelectorAll<HTMLElement>('[data-mermaid]')].some((node) => node.dataset.rendered !== currentSignature(node, options.dark));

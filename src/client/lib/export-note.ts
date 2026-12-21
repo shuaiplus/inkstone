@@ -1,4 +1,6 @@
 import { renderMarkdown } from './markdown/renderer'
+import { renderPendingDrawings } from './markdown/drawings'
+import { exportDrawingNote } from './excalidraw/drawing-note'
 
 const KATEX_CSS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.css'
 
@@ -17,7 +19,8 @@ export function downloadTextFile(filename: string, text: string, mime: string): 
 export function exportNoteAsMarkdown(note: { title: string; content: string }): void {
   const title = note.title.trim()
   const frontMatter = title ? `---\ntitle: ${JSON.stringify(title)}\n---\n\n` : ''
-  downloadTextFile(`${safeFileName(title) || 'note'}.md`, `${frontMatter}${note.content}`, 'text/markdown;charset=utf-8')
+  const content = exportDrawingNote(note.content, title) ?? `${frontMatter}${note.content}`
+  downloadTextFile(`${safeFileName(title) || 'note'}.md`, content, 'text/markdown;charset=utf-8')
 }
 
 export async function exportNoteAsHtml(note: { title: string; content: string }, language: string): Promise<void> {
@@ -71,7 +74,7 @@ async function waitForPrintReady(iframe: HTMLIFrameElement): Promise<void> {
 async function inlinePrivateImages(html: string): Promise<string> {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const images = [...doc.querySelectorAll<HTMLImageElement>('img[src^="/api/files/"]')]
-  await Promise.all(images.map(async (image) => {
+  await Promise.all([renderPendingDrawings(doc.body, false), ...images.map(async (image) => {
     try {
       const response = await fetch(image.getAttribute('src')!, { credentials: 'same-origin' })
       if (!response.ok)
@@ -82,7 +85,11 @@ async function inlinePrivateImages(html: string): Promise<string> {
     }
     catch {
     }
-  }))
+  })])
+  for (const block of doc.querySelectorAll('[data-excalidraw]')) {
+    block.removeAttribute('data-excalidraw')
+    block.removeAttribute('data-excalidraw-line')
+  }
   return doc.body.innerHTML
 }
 

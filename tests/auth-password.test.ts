@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { webcrypto } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { Hono } from 'hono'

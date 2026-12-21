@@ -8,6 +8,7 @@ import type { AppLocale, Folder, Note, NoteSummary, SortKey, SortOrder, SyncResp
 import { api, ApiError, CLIENT_ID } from '../lib/api';
 import { localDb, publishBroadcast, type BroadcastPayload, type OutboxItem } from '../lib/db';
 import { folderDescendantIds } from '../lib/folders';
+import { EMPTY_DRAWING_NOTE } from '../lib/excalidraw/drawing-note';
 import { useSession } from './session';
 import { useUi, type WorkspacePane } from './ui';
 import { getLocale, t, useLocale } from "../lib/i18n";
@@ -417,7 +418,6 @@ export const useNotes = create<NotesState>((set, get) => ({
             delete noteLoadErrors[id];
             return { noteLoadErrors };
         });
-        // Keep the current document for fast reads; only slow reads need a loading page.
         let selected = false;
         let navigationChanged = false;
         const paneNoteId = (ui: ReturnType<typeof useUi.getState>) => targetPane === 'secondary'
@@ -2458,7 +2458,6 @@ function reconcileNotes(current: Record<string, NoteSummary>, incoming: NoteSumm
     return next;
 }
 function reconcileRemoteSummary(current: NoteSummary | undefined, incoming: NoteSummary): NoteSummary {
-    // Loaded content keeps its revision until the full note arrives.
     if (current && incoming.rev > current.rev && !dirty.has(incoming.id) &&
         hasOwnContent(useNotes.getState().contents, incoming.id))
         return applyPendingNoteMutations(incoming.id, current);
@@ -2569,6 +2568,11 @@ export function createContextualNote(input?: {
         ...(ui.view === 'tag' && ui.tag && input?.content === undefined ? { content: `#${ui.tag}\n\n` } : {}),
         ...(ui.view === 'starred' ? { isStarred: true } : {}),
     });
+}
+export function createContextualDrawing(): Promise<string | null> {
+    const { view, tag } = useUi.getState();
+    const metadata = view === 'tag' && tag ? `---\ntags: [${JSON.stringify(tag)}]\n---\n\n` : '';
+    return createContextualNote({ title: t('drawing.untitled_note'), content: `${metadata}${EMPTY_DRAWING_NOTE}` });
 }
 function toastError(err: unknown, fallback: string): void {
     useUi.getState().toast({

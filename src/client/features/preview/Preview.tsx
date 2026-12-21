@@ -18,6 +18,8 @@ import { t, useLocale } from '../../lib/i18n'
 import { slugifyHeading } from '@shared/markdown-utils'
 import {
   enhancePreview,
+  getDrawingEditTarget,
+  renderPendingDrawings,
   renderPendingMermaid,
   resetMermaidNode,
   toggleCodeBlockCollapse,
@@ -40,6 +42,7 @@ export interface PreviewProps {
   onRendered?: () => void
   onInitialRender?: (scroller: HTMLDivElement) => void
   onScroll?: (scroller: HTMLDivElement) => void
+  onEditDrawing?: (line: number, source: string) => void
   className?: string
 }
 
@@ -52,6 +55,7 @@ export const Preview = memo(function Preview({
   onRendered,
   onInitialRender,
   onScroll,
+  onEditDrawing,
   className,
 }: PreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -85,7 +89,8 @@ export const Preview = memo(function Preview({
   const wikiNavigationRef = useRef(0)
   const wikiScrollCleanupRef = useRef<() => void>(() => {})
   const [mermaidEpoch, setMermaidEpoch] = useState(0)
-
+  const [drawingContext, setDrawingContext] = useState({ source: debounced, noteId: sourceNoteId })
+  const editableDrawings = Boolean(onEditDrawing)
 
   const htmlObj = useMemo(() => ({ __html: committedHtml }), [committedHtml])
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'dark')
@@ -155,12 +160,15 @@ export const Preview = memo(function Preview({
         math: settings.preview.math,
         mermaid: settings.preview.mermaid,
         dark: theme === 'dark',
+        editableDrawings,
         codeBlockCollapseLines: settings.preview.codeBlockCollapse
           ? settings.preview.codeBlockCollapseLines
           : 0,
       })
       if (cancelled || revision !== preparationRef.current) return
 
+      setDrawingContext((current) => current.source === debounced && current.noteId === sourceNoteId
+        ? current : { source: debounced, noteId: sourceNoteId })
       restorePreviewInteractionState(staging, capturePreviewInteractionState(hostRef.current))
 
       const nextHtml = staging.innerHTML
@@ -182,7 +190,9 @@ export const Preview = memo(function Preview({
     }
   }, [
     debounced,
+    editableDrawings,
     embedContextTitle,
+    sourceNoteId,
     rendered.hasEmbeds,
     rendered.html,
     scrollerRef,
@@ -216,9 +226,40 @@ export const Preview = memo(function Preview({
     onRendered?.()
   }, [committedHtml, onInitialRender, onRendered, scrollerRef])
 
+  useLayoutEffect(() => {
+    const host = hostRef.current
+    if (!host || drawingContext.source !== content || drawingContext.noteId !== sourceNoteId) return
+    let cancelled = false
+    void renderPendingDrawings(host, theme === 'dark', {
+      isCurrent: () => !cancelled && hostRef.current === host,
+      beforeUpdate: () => {
+        const scroller = scrollerRef.current
+        return scroller ? capturePreviewViewport(scroller, host) : null
+      },
+      afterUpdate: (snapshot) => {
+        const scroller = scrollerRef.current
+        if (snapshot && scroller) restorePreviewViewport(scroller, host, snapshot)
+        onRendered?.()
+      },
+    })
+    return () => { cancelled = true }
+  }, [committedHtml, content, drawingContext, onRendered, scrollerRef, sourceNoteId, theme])
 
   const onClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement
+
+    const drawingEdit = target.closest<HTMLButtonElement>('[data-excalidraw-edit]')
+    if (drawingEdit) {
+      const host = hostRef.current
+      const drawing = host && getDrawingEditTarget(drawingEdit, host)
+      if (!drawing || !onEditDrawing) return
+      if (drawingContext.source !== content || drawingContext.noteId !== sourceNoteId) {
+        toast({ title: t('preview.the_preview_is_updating_try_again_in_a_moment'), tone: 'warning' })
+        return
+      }
+      onEditDrawing(drawing.line, drawing.source)
+      return
+    }
 
     const mermaidRetry = target.closest<HTMLElement>('[data-mermaid-retry]')
     if (mermaidRetry) {
@@ -346,7 +387,7 @@ export const Preview = memo(function Preview({
     }
 
     const image = target.closest<HTMLImageElement>('img')
-    if (image?.src) {
+    if (image?.src && !image.closest('[data-excalidraw]')) {
       event.preventDefault()
       setLightbox({ src: image.src, alt: image.alt })
       return

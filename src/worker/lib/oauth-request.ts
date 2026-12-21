@@ -25,7 +25,6 @@ export async function normalizeRepeatedOAuthResource(request: Request): Promise<
     form.delete('resource')
     form.set('resource', resources[0]!)
   }
-  // Rebuild after consuming the bounded body so the provider can read it once.
   const headers = new Headers(request.headers)
   headers.delete('Content-Length')
   return new Request(request, { body: form.toString(), headers })

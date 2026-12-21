@@ -37,6 +37,5 @@ export function writeReadingPosition(key: string, position: ReadingPosition): vo
   try {
     localStorage.setItem(key, JSON.stringify(position))
   } catch {
-    // Reading position is optional when browser storage is unavailable.
   }
 }

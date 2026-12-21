@@ -51,6 +51,7 @@ function ensureBound(): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing || event.repeat || event.getModifierState('AltGraph')) return
+  if (document.querySelector('[data-drawing-dialog]')) return
   const inInput = isEditableTarget(event.target)
   const inOverlay = Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
