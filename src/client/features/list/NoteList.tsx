@@ -1,6 +1,6 @@
 import { APP_SHORTCUTS, NOTE_LIST_SHORTCUTS } from '../../lib/shortcuts';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownWideNarrow, CheckSquare2, Columns2, Copy, FileCode, FileDown, FileText, FolderInput, Link2, MoreHorizontal, PencilRuler, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
+import { Archive, ArrowDownWideNarrow, CheckSquare2, Columns2, Copy, FileCode, FileDown, FileText, FileUp, FolderInput, Link2, MoreHorizontal, PencilRuler, Pin, PinOff, PanelLeft, Plus, RotateCcw, Search, Star, StarOff, Trash2, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit, SortKey, ViewKind } from '@shared/types';
 import { cn } from '../../lib/cn';
 import { groupLabel } from '../../lib/time';
@@ -238,7 +238,14 @@ export function NoteList() {
     ];
     return (<section className={cn('relative flex h-full min-h-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-base)]', breakpoint === 'mobile' && 'mobile-note-list')}>
       <header className="shrink-0 px-3 pt-3 pb-2">
-        {breakpoint === 'mobile' && <div className="mobile-library-brand"><Logo size={22}/><span>{t('common.product_name')}</span></div>}
+        {breakpoint === 'mobile' && <div className="mobile-library-brand">
+          <Logo size={22}/><span>{t('common.product_name')}</span>
+          {view !== 'trash' && view !== 'archived' && <Tooltip label={t('import.document_action')}>
+            <IconButton label={t('import.document_action')} size="sm" className="ml-auto" onClick={() => useUi.getState().requestDocumentImport()}>
+              <FileUp size={17}/>
+            </IconButton>
+          </Tooltip>}
+        </div>}
         {breakpoint !== 'mobile' && <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-[14.5px] font-semibold tracking-[-0.016em] text-[var(--text-primary)]">{title}</h2>
@@ -318,6 +325,7 @@ export function NoteList() {
 function CreateNoteActions({ mobile = false }: { mobile?: boolean }) {
     const noteLabel = t('common.new_note');
     const drawingLabel = t('drawing.new_note');
+    const importLabel = t('import.document_action');
     return <>
       <Tooltip label={noteLabel} combo={APP_SHORTCUTS.newNote}>
         <IconButton label={noteLabel} size="sm" className={mobile ? 'mobile-library-compose' : undefined} onClick={() => void createContextualNote()}>
@@ -329,6 +337,11 @@ function CreateNoteActions({ mobile = false }: { mobile?: boolean }) {
           <PencilRuler size={mobile ? 17 : 14}/>
         </IconButton>
       </Tooltip>
+      {!mobile && <Tooltip label={importLabel}>
+        <IconButton label={importLabel} size="sm" onClick={() => useUi.getState().requestDocumentImport()}>
+          <FileUp size={14}/>
+        </IconButton>
+      </Tooltip>}
     </>;
 }
 const NoteRow = memo(function NoteRow({ note, highlight, density, tagColors, position, total, onRangeSelect, }: {

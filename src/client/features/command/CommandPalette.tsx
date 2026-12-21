@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Clock, Columns2, Download, Eye, FileText, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, PencilRuler, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
+import { Archive, Clock, Columns2, Download, Eye, FileText, FileUp, FolderPlus, Hash, Keyboard, Moon, Palette, Pencil, PencilRuler, Plus, Search, Settings, Share2, Star, Sun, Trash2, Waypoints, X, } from 'lucide-react';
 import type { NoteSummary, SearchHit } from '@shared/types';
 import { truncateText } from '@shared/text-utils';
 import { cn } from '../../lib/cn';
@@ -120,6 +120,14 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 icon: <PencilRuler size={14}/>,
                 group: t('command.commands'),
                 run: () => void createContextualDrawing(),
+            },
+            {
+                id: 'cmd-import-document',
+                kind: 'command',
+                label: t('import.document_action'),
+                icon: <FileUp size={14}/>,
+                group: t('command.commands'),
+                run: () => useUi.getState().requestDocumentImport(),
             },
             {
                 id: 'cmd-new-folder',
@@ -314,7 +322,7 @@ export function CommandPalette({ onClose, initialQuery = '' }: {
                 run: () => void openNote(note.id),
             }));
             const quick = commands
-                .filter((c) => ['cmd-new', 'cmd-new-drawing', 'cmd-settings', 'cmd-graph', 'cmd-shortcuts'].includes(c.id))
+                .filter((c) => ['cmd-new', 'cmd-new-drawing', 'cmd-import-document', 'cmd-settings', 'cmd-graph', 'cmd-shortcuts'].includes(c.id))
                 .map<Item>((c) => ({ ...c, score: 0 }));
             return [...recent, ...quick];
         }

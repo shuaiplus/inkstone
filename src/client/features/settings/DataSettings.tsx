@@ -184,14 +184,18 @@ export function DataSettings() {
           <Button size="sm" icon={<FileUp size={13}/>} loading={busy === 'import'} disabled={busy !== null} onClick={() => fileRef.current?.click()}>{t("settings.select_file")}</Button>
         </SettingRow>
 
-        <input ref={fileRef} type="file" hidden multiple accept=".md,.markdown,.txt,.json,.zip" onChange={async (event) => {
+        <input ref={fileRef} type="file" hidden multiple accept=".md,.markdown,.txt,.json,.zip,.pdf,.docx,.xlsx,.csv" onChange={async (event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = '';
             if (!files.length)
                 return;
             await run('import', async () => {
                 try {
-                    const result = await api.transfer.import(files);
+                    const { importDocuments } = await import('../../lib/document-import');
+                    const result = await importDocuments(files, {
+                        mode: 'transfer',
+                        sendTransfer: (batch) => api.transfer.import(batch),
+                    });
                     await reportImport(result);
                 }
                 catch (err) {

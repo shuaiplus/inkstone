@@ -199,7 +199,70 @@ function OverlayHost() {
       {role === 'owner' && updateDialogOpen && (<Suspense fallback={null}>
         <UpdateDialog />
       </Suspense>)}
+      <DocumentImportHost />
     </>);
+}
+
+function DocumentImportHost() {
+    const request = useUi((s) => s.documentImportRequest);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const handledRef = useRef(request);
+    const busyRef = useRef(false);
+    useEffect(() => {
+        if (request === handledRef.current)
+            return;
+        handledRef.current = request;
+        if (!busyRef.current)
+            inputRef.current?.click();
+    }, [request]);
+    return (<input
+      ref={inputRef}
+      type="file"
+      hidden
+      multiple
+      accept=".pdf,.docx,.xlsx,.csv,.md,.markdown,.txt"
+      aria-label={t('import.document_action')}
+      onChange={async (event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = '';
+          if (!files.length || busyRef.current)
+              return;
+          busyRef.current = true;
+          const toast = useUi.getState().toast;
+          const dismissToast = useUi.getState().dismissToast;
+          const progressId = toast({ title: t('import.importing'), duration: 60_000 });
+          try {
+              const { importDocuments } = await import('../../lib/document-import');
+              const result = await importDocuments(files, {
+                  mode: 'workspace',
+                  createNote: (input) => createContextualNote(input),
+              });
+              dismissToast(progressId);
+              const title = result.createdNotes === 0
+                  ? t('import.nothing_imported')
+                  : result.createdAttachments > 0
+                      ? t('import.workspace_completed_with_attachments', { value0: result.createdNotes, value1: result.createdAttachments })
+                      : t('import.workspace_completed', { value0: result.createdNotes });
+              toast({
+                  title,
+                  description: result.warnings[0],
+                  tone: result.warnings.length || result.createdNotes === 0 ? 'warning' : 'success',
+                  duration: 7000,
+              });
+          }
+          catch (error) {
+              dismissToast(progressId);
+              toast({
+                  title: t('settings.import_failed'),
+                  description: error instanceof Error ? error.message : String(error),
+                  tone: 'danger',
+              });
+          }
+          finally {
+              busyRef.current = false;
+          }
+      }}
+    />);
 }
 
 function useGlobalHotkeys(): void {

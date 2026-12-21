@@ -91,6 +91,24 @@ describe('shortcut contexts', () => {
     expect(create).toHaveBeenCalledExactlyOnceWith({ title: t('drawing.untitled_note'), content: EMPTY_DRAWING_NOTE })
   })
 
+  it.each([false, true])('triggers document import from the note list and command palette (desktop: %s)', async (desktop) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: desktop && query.startsWith('(min-width:'), addEventListener() {}, removeEventListener() {} }))
+    const before = useUi.getState().documentImportRequest
+    await act(() => root.render(createElement(NoteList)))
+    const listButton = container.querySelector<HTMLButtonElement>(`header button[aria-label="${t('import.document_action')}"]`)!
+    expect(listButton).not.toBeNull()
+    await act(() => listButton.click())
+    expect(useUi.getState().documentImportRequest).toBe(before + 1)
+
+    const close = vi.fn()
+    await act(() => root.render(createElement(CommandPalette, { onClose: close })))
+    const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+      .find((item) => item.textContent === t('import.document_action'))!
+    await act(() => option.click())
+    expect(close).toHaveBeenCalledOnce()
+    expect(useUi.getState().documentImportRequest).toBe(before + 2)
+  })
+
   it('hides embedded insertion when the active drawing loads without rerendering for Markdown edits', async () => {
     vi.useFakeTimers()
     const committed = vi.fn()

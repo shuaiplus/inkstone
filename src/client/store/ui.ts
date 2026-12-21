@@ -36,6 +36,7 @@ interface UiState {
   listCollapsed: boolean
   searchList: boolean
   searchRequest: number
+  documentImportRequest: number
 
   navDrawerOpen: boolean
   splitRatio: number | null
@@ -85,6 +86,7 @@ interface UiState {
   toggleNavDrawer: (open?: boolean) => void
   toggleList: () => void
   openSearchList: () => void
+  requestDocumentImport: () => void
   openExplorer: (folderId?: string | null) => void
   setMobilePane: (pane: UiState['mobilePane']) => void
   openView: (view: ViewKind, options?: { folderId?: string | null; tag?: string | null }) => void
@@ -314,6 +316,7 @@ export const useUi = create<UiState>((set, get) => ({
   mobilePane: 'list',
   searchList: false,
   searchRequest: 0,
+  documentImportRequest: 0,
   ...loadPersisted(),
 
   setLayout: (patch) => set(patch),
@@ -417,6 +420,7 @@ export const useUi = create<UiState>((set, get) => ({
     searchList: true, searchRequest: s.searchRequest + 1, listCollapsed: false,
     mobilePane: 'list', navDrawerOpen: false, panel: null,
   })),
+  requestDocumentImport: () => set((s) => ({ documentImportRequest: s.documentImportRequest + 1 })),
   openExplorer: (folderId = null) => set({
     view: folderId ? 'folder' : 'all', folderId, tag: null,
     searchList: false, listCollapsed: true, selectedIds: [], navDrawerOpen: false,

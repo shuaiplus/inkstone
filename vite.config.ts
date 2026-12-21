@@ -69,6 +69,9 @@ const preservesOnDemandBoundary = (id: string) => {
     /\/node_modules\/(?:mermaid|@mermaid-js\/[^/]+|cytoscape|cytoscape-cose-bilkent|elkjs|dagre-d3-es|d3-[^/]+)\//.test(
       path,
     ) ||
+    /\/node_modules\/(?:pdfjs-dist|mammoth|read-excel-file|fflate|saxen|unzipper-esm|worker-f)\//.test(
+      path,
+    ) ||
     path.includes(`/node_modules/${excalidraw}/`) ||
     /\/node_modules\/@lezer\/(?!common\/|highlight\/|lr\/|markdown\/)/.test(path) ||
     /\/node_modules\/prismjs\/components\/prism-(?!core(?:\.js)?$)/.test(path)

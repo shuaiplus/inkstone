@@ -27,3 +27,35 @@ declare module 'prismjs/components/prism-core' {
 }
 
 declare module 'prismjs/components/*'
+
+declare module 'mammoth/mammoth.browser.min.js' {
+  export interface MammothImage {
+    contentType: string
+    readAsArrayBuffer: () => Promise<ArrayBuffer>
+    readAsBase64String: () => Promise<string>
+  }
+  export interface MammothMessage {
+    type: 'warning' | 'error'
+    message: string
+  }
+  export interface MammothResult {
+    value: string
+    messages: MammothMessage[]
+  }
+  export interface MammothImageConverter {
+    __mammothBrand: 'ImageConverter'
+  }
+  export const images: {
+    dataUri: MammothImageConverter
+    imgElement: (
+      handler: (image: MammothImage) => Promise<Record<string, string>>,
+    ) => MammothImageConverter
+  }
+  export function convertToHtml(
+    input: { arrayBuffer: ArrayBuffer },
+    options?: {
+      convertImage?: MammothImageConverter
+      ignoreEmptyParagraphs?: boolean
+    },
+  ): Promise<MammothResult>
+}
