@@ -18,7 +18,7 @@ export const tagsRoutes = new Hono<AppBindings>()
 tagsRoutes.use('*', requireAuth)
 
 const TAG_SELECT = `t.id, t.name, t.color, t.created_at,
-  (SELECT COUNT(*) FROM note_tags nt JOIN notes n ON n.id = nt.note_id
+  (SELECT COUNT(*) FROM note_tags nt CROSS JOIN notes n ON n.id = nt.note_id
     WHERE nt.tag_id = t.id AND n.user_id = t.user_id
       AND n.deleted_at IS NULL AND n.is_archived = 0) AS note_count`
 

@@ -417,7 +417,7 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
   if (!includeOrphans) {
     filters.push(`EXISTS (
       SELECT 1 FROM links connected
-      WHERE connected.user_id = n.user_id AND connected.target_note_id IS NOT NULL
+      WHERE +connected.user_id = n.user_id AND connected.target_note_id IS NOT NULL
         AND (connected.source_note_id = n.id OR connected.target_note_id = n.id)
     )`)
   }
@@ -435,13 +435,13 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
   const degreeSelect = `
     (SELECT COUNT(*) FROM (
       SELECT target_key FROM links ld WHERE ld.source_note_id = n.id
-        AND ld.user_id = ? AND ld.target_note_id IS NOT NULL
+        AND +ld.user_id = ? AND ld.target_note_id IS NOT NULL
       UNION ALL
       SELECT target_key FROM links ld WHERE ld.target_note_id = n.id
-        AND ld.user_id = n.user_id AND ld.source_note_id != n.id
+        AND +ld.user_id = n.user_id AND ld.source_note_id != n.id
     )) AS degree,
-    (SELECT COUNT(*) FROM links li WHERE li.user_id = ? AND li.target_note_id = n.id) AS in_degree,
-    (SELECT COUNT(*) FROM links lo WHERE lo.user_id = ? AND lo.source_note_id = n.id
+    (SELECT COUNT(*) FROM links li WHERE +li.user_id = ? AND li.target_note_id = n.id) AS in_degree,
+    (SELECT COUNT(*) FROM links lo WHERE +lo.user_id = ? AND lo.source_note_id = n.id
       AND lo.target_note_id IS NOT NULL) AS out_degree`
 
   let rows: GraphRow[]
@@ -453,9 +453,9 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
       SELECT CASE WHEN l.source_note_id = neighborhood.id THEN l.target_note_id ELSE l.source_note_id END,
         neighborhood.depth + 1
       FROM neighborhood
-      JOIN links l ON l.user_id = ? AND l.target_note_id IS NOT NULL
+      CROSS JOIN links l ON +l.user_id = ? AND l.target_note_id IS NOT NULL
         AND (l.source_note_id = neighborhood.id OR l.target_note_id = neighborhood.id)
-      JOIN notes adjacent ON adjacent.id = CASE
+      CROSS JOIN notes adjacent ON adjacent.id = CASE
         WHEN l.source_note_id = neighborhood.id THEN l.target_note_id ELSE l.source_note_id END
         AND adjacent.user_id = l.user_id AND adjacent.deleted_at IS NULL AND adjacent.is_archived = 0
       WHERE neighborhood.depth < ?
@@ -465,14 +465,14 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
       `${neighborhood}
        SELECT n.id, n.title, n.folder_id, f.name AS folder_name, f.color AS folder_color,
          ${degreeSelect}, nearby.depth
-       FROM nearby JOIN notes n ON n.id = nearby.id
+       FROM nearby CROSS JOIN notes n ON n.id = nearby.id
        LEFT JOIN folders f ON f.id = n.folder_id AND f.user_id = n.user_id
        WHERE ${filters.join(' AND ')}
        ORDER BY nearby.depth ASC, degree DESC, n.updated_at DESC, n.id ASC LIMIT ?`,
     ).bind(...prefixBinds, userId, userId, userId, ...filterBinds, limit + 1).all<GraphRow>()
     rows = result.results
     const count = await c.env.DB.prepare(
-      `${neighborhood} SELECT COUNT(*) AS count FROM nearby JOIN notes n ON n.id = nearby.id
+      `${neighborhood} SELECT COUNT(*) AS count FROM nearby CROSS JOIN notes n ON n.id = nearby.id
        WHERE ${filters.join(' AND ')}`,
     ).bind(...prefixBinds, ...filterBinds).first<{ count: number }>()
     totalNodes = Number(count?.count ?? rows.length)
@@ -500,14 +500,14 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
   const unresolved = new Map<string, { title: string; sources: Set<string> }>()
   const tagsByNote = new Map<string, Array<{ name: string; color: string | null }>>()
   if (ids.length) {
-    const placeholders = ids.map(() => '?').join(',')
+    const idsJson = JSON.stringify(ids)
     const [linkResult, tagResult] = await Promise.all([
       c.env.DB.prepare(
         `SELECT source_note_id, target_note_id, target_key, target_title FROM links
-         WHERE user_id = ? AND source_note_id IN (${placeholders})
-           AND (target_note_id IN (${placeholders})${includeUnresolved ? ' OR target_note_id IS NULL' : ''})
+         WHERE +user_id = ? AND source_note_id IN (SELECT value FROM json_each(?))
+           AND (target_note_id IN (SELECT value FROM json_each(?))${includeUnresolved ? ' OR target_note_id IS NULL' : ''})
          ORDER BY source_note_id ASC, target_key ASC LIMIT ?`,
-      ).bind(userId, ...ids, ...ids, GRAPH_EDGE_CANDIDATE_LIMIT + 1).all<{
+      ).bind(userId, idsJson, idsJson, GRAPH_EDGE_CANDIDATE_LIMIT + 1).all<{
         source_note_id: string
         target_note_id: string | null
         target_key: string
@@ -515,9 +515,9 @@ searchRoutes.get('/graph', requireAuth, async (c) => {
       }>(),
       c.env.DB.prepare(
         `SELECT nt.note_id, t.name, t.color FROM note_tags nt
-         JOIN tags t ON t.id = nt.tag_id AND t.user_id = ?
-         WHERE nt.note_id IN (${placeholders}) ORDER BY t.name COLLATE NOCASE ASC`,
-      ).bind(userId, ...ids).all<{ note_id: string; name: string; color: string | null }>(),
+         CROSS JOIN tags t ON t.id = nt.tag_id AND t.user_id = ?
+         WHERE nt.note_id IN (SELECT value FROM json_each(?)) ORDER BY t.name COLLATE NOCASE ASC`,
+      ).bind(userId, idsJson).all<{ note_id: string; name: string; color: string | null }>(),
     ])
     if (linkResult.results.length > GRAPH_EDGE_CANDIDATE_LIMIT) truncated = true
     const seen = new Set<string>()
